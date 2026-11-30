@@ -25,7 +25,7 @@ export default function CheckoutPage() {
   const [businessName, setBusinessName] = useState('');
   const [deliveryDate, setDeliveryDate] = useState('');
   const [deliverySlot, setDeliverySlot] = useState('Morning (8AM-12PM)');
-  const [paymentMethod, setPaymentMethod] = useState<'Cash on Delivery' | 'UPI / Bank Transfer'>('Cash on Delivery');
+  const [paymentMethod, setPaymentMethod] = useState<'Cash on Delivery' | 'UPI on Delivery'>('Cash on Delivery');
 
   // Auto-fill user email
   useEffect(() => {
@@ -67,9 +67,9 @@ export default function CheckoutPage() {
       // Success
       clearCart();
       const refId = data.orderId.substring(0, 8).toUpperCase();
-      const alertMsg = paymentMethod === 'UPI / Bank Transfer'
-        ? `Order confirmed! Ref ID: ${refId}\n\nPlease transfer ₹${totalPrice.toLocaleString('en-IN')} to HSBC Escrow or UPI (8867855362@ybl) using Ref ID ${refId} as narration.`
-        : `Your materials order has been scheduled with Cash on Delivery! Ref ID: ${refId}`;
+      const alertMsg = paymentMethod === 'UPI on Delivery'
+        ? `Order placed! Ref ID: ${refId}\n\nThe dealer will call you. Pay the dealer by UPI when the material reaches your site.`
+        : `Order placed! Ref ID: ${refId}\n\nThe dealer will call you. Pay cash when the material reaches your site.`;
 
       Alert.alert(
         'Procurement Confirmed',
@@ -296,63 +296,28 @@ export default function CheckoutPage() {
               <TouchableOpacity
                 style={[
                   styles.paymentMethodBtn,
-                  paymentMethod === 'UPI / Bank Transfer' && styles.paymentMethodBtnActive
+                  paymentMethod === 'UPI on Delivery' && styles.paymentMethodBtnActive
                 ]}
-                onPress={() => setPaymentMethod('UPI / Bank Transfer')}
+                onPress={() => setPaymentMethod('UPI on Delivery')}
               >
                 <Banknote 
-                  color={paymentMethod === 'UPI / Bank Transfer' ? '#ffffff' : '#0f172a'} 
+                  color={paymentMethod === 'UPI on Delivery' ? '#ffffff' : '#0f172a'} 
                   size={18} 
                   style={{ marginRight: 6 }} 
                 />
                 <Text style={[
                   styles.paymentMethodText,
-                  paymentMethod === 'UPI / Bank Transfer' && styles.paymentMethodTextActive
+                  paymentMethod === 'UPI on Delivery' && styles.paymentMethodTextActive
                 ]}>
-                  UPI / HSBC Bank
+                  UPI on Delivery
                 </Text>
               </TouchableOpacity>
             </View>
           </View>
 
-          {/* 0% Escrow Details Card */}
-          {paymentMethod === 'UPI / Bank Transfer' && (
-            <View style={styles.escrowCard}>
-              <View style={styles.escrowHeader}>
-                <ShieldCheck color="#16a34a" size={18} />
-                <Text style={styles.escrowTitle}>0% Commission HSBC Escrow</Text>
-              </View>
-              <Text style={styles.escrowSubtitle}>
-                Transfer order amount to our verified HSBC Escrow account. Funds remain secured until materials arrive at your site.
-              </Text>
-
-              <View style={styles.escrowDetailsBox}>
-                <View style={styles.escrowRow}>
-                  <Text style={styles.escrowLabel}>UPI ID:</Text>
-                  <Text style={styles.escrowValue} selectable>8867855362@ybl</Text>
-                </View>
-                <View style={styles.escrowRow}>
-                  <Text style={styles.escrowLabel}>Bank Name:</Text>
-                  <Text style={styles.escrowValue}>HSBC Bank</Text>
-                </View>
-                <View style={styles.escrowRow}>
-                  <Text style={styles.escrowLabel}>Account Name:</Text>
-                  <Text style={styles.escrowValue}>Sarosh Aasim Shaikh</Text>
-                </View>
-                <View style={styles.escrowRow}>
-                  <Text style={styles.escrowLabel}>Account No:</Text>
-                  <Text style={styles.escrowValue} selectable>106246788006</Text>
-                </View>
-                <View style={styles.escrowRow}>
-                  <Text style={styles.escrowLabel}>IFSC Code:</Text>
-                  <Text style={styles.escrowValue} selectable>HSBC0411002</Text>
-                </View>
-              </View>
-              <Text style={styles.escrowNote}>
-                💡 Long-press to copy account details. Use Order Ref ID in payment remarks.
-              </Text>
-            </View>
-          )}
+          <Text style={{ color: '#64748b', marginBottom: 16, lineHeight: 20 }}>
+            You pay the dealer directly when the material reaches your site. Count and check it before you pay.
+          </Text>
 
           <View style={styles.summaryHighlight}>
             <View style={styles.highlightHeader}>

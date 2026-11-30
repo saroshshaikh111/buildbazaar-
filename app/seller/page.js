@@ -1,7 +1,8 @@
 "use client";
 import { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabaseClient';
-import { updateOrderStatus } from '@/lib/apiClient';
+import { updateOrderStatus, authedPost } from '@/lib/apiClient';
+import { gstinError } from '@/lib/gstin';
 import { Package, TrendingUp, DollarSign, Clock, CheckCircle, Truck, PackageOpen, Plus, Image as ImageIcon, X, MapPin, Search, Building2, ShieldCheck } from 'lucide-react';
 import Link from 'next/link';
 import { useAuth } from '@/app/context/AuthContext';
@@ -25,7 +26,10 @@ export default function SellerDashboard() {
     const [uploading, setUploading] = useState(false);
 
     const [isAuthorized, setIsAuthorized] = useState(false);
-    const [onboardingData, setOnboardingData] = useState({ businessName: '', warehouseCity: '' });
+    const [onboardingData, setOnboardingData] = useState({ businessName: '', warehouseCity: '', phone: '', gstin: '' });
+    const [dealer, setDealer] = useState(null);      // this user's dealer profile (null = not onboarded)
+    const [dealers, setDealers] = useState([]);      // admin: all dealers
+    const [isAdminUser, setIsAdminUser] = useState(false);
 
     useEffect(() => {
         if (!authLoading) {
@@ -39,11 +43,13 @@ export default function SellerDashboard() {
             const userEmail = (user?.email || '').toLowerCase();
             const isAdmin = adminEmail && userEmail === adminEmail;
 
-            // Check if user has already onboarded as a seller
-            const warehouseCity = user.user_metadata?.warehouse_city;
-            if (isAdmin || warehouseCity) {
-                setIsAuthorized(true);
-            }
+            setIsAdminUser(!!isAdmin);
+            if (isAdmin) setIsAuthorized(true);
+            // A seller is onboarded once they have a dealer profile (shop, phone, optional GSTIN)
+            supabase.from('dealers').select('*').eq('id', user.id).maybeSingle().then(({ data }) => {
+                if (data) { setDealer(data); setIsAuthorized(true); }
+                else if (!isAdmin) setLoading(false);
+            });
         }
 
         async function fetchData() {
@@ -57,17 +63,20 @@ export default function SellerDashboard() {
 
                 // If not admin, only show their OWN items (Multi-Vendor Privacy)
                 if (!isAdmin) {
-                    ordersQuery = ordersQuery.eq('user_id', user.id);
+                    // Orders FOR this dealer's products (one order per dealer at checkout)
+                    ordersQuery = ordersQuery.eq('seller_id', user.id);
                     productsQuery = productsQuery.eq('seller_id', user.id);
                 }
 
-                const [ordersRes, productsRes] = await Promise.all([
+                const [ordersRes, productsRes, dealersRes] = await Promise.all([
                     ordersQuery.order('created_at', { ascending: false }),
-                    productsQuery.order('created_at', { ascending: false })
+                    productsQuery.order('created_at', { ascending: false }),
+                    isAdmin ? supabase.from('dealers').select('*').order('created_at', { ascending: false }) : Promise.resolve({ data: null })
                 ]);
                 
                 if (ordersRes.data) setOrders(ordersRes.data);
                 if (productsRes.data) setProducts(productsRes.data);
+                if (dealersRes.data) setDealers(dealersRes.data);
 
             } catch (error) {
                 console.error("Error fetching data:", error);
@@ -79,9 +88,8 @@ export default function SellerDashboard() {
         // Only fetch if authorized (Onboarded or Admin)
         if (user && (isAuthorized || (user.email.toLowerCase() === (process.env.NEXT_PUBLIC_ADMIN_EMAIL || '').toLowerCase()))) {
             fetchData();
-        } else if (user && !authLoading) {
-            setLoading(false); // Stop loading to show onboarding form
         }
+        // Not onboarded: the dealers lookup above stops the spinner and shows the shop form
     }, [user, authLoading, router, isAuthorized]);
 
     // Derived Metrics (Monetization Engine: Tracking Net Payout mathematically)
@@ -92,17 +100,20 @@ export default function SellerDashboard() {
         e.preventDefault();
         setUploading(true);
         try {
-            const { error } = await supabase.auth.updateUser({
-                data: { 
-                    business_name: onboardingData.businessName,
-                    warehouse_city: onboardingData.warehouseCity 
-                }
+            const gErr = gstinError(onboardingData.gstin);
+            if (gErr) throw new Error(gErr);
+            const res = await authedPost('/api/dealer/register', {
+                shopName: onboardingData.businessName,
+                area: onboardingData.warehouseCity,
+                phone: onboardingData.phone,
+                gstin: onboardingData.gstin,
             });
-            if (error) throw error;
+            await supabase.auth.refreshSession(); // pick up shop name / area in user metadata
+            setDealer(res.dealer);
             setIsAuthorized(true);
             setLoading(true); // Trigger re-fetch
         } catch (err) {
-            alert("Onboarding failed: " + err.message);
+            alert(err.message);
         } finally {
             setUploading(false);
         }
@@ -115,6 +126,16 @@ export default function SellerDashboard() {
             setOrders(orders.map(o => o.id === orderId ? { ...o, status: newStatus } : o));
         } catch (err) {
             alert("Error updating status: " + err.message);
+        }
+    };
+
+    const handleVerifyDealer = async (dealerId, verified) => {
+        try {
+            const res = await authedPost('/api/admin/dealers/verify', { dealerId, verified });
+            setDealers(dealers.map(d => d.id === dealerId ? res.dealer : d));
+            setProducts(products.map(p => p.seller_id === dealerId ? { ...p, verified } : p));
+        } catch (err) {
+            alert(err.message);
         }
     };
 
@@ -177,7 +198,6 @@ export default function SellerDashboard() {
                 "priceCurrent": Number(newProduct.priceCurrent),
                 "priceOld": newProduct.priceOld ? Number(newProduct.priceOld) : null,
                 unit: newProduct.unit,
-                verified: true,
                 seller_id: user.id,
                 origin_city: newProduct.originCity || user.user_metadata?.warehouse_city || 'National',
                 delivery_speed: newProduct.deliverySpeed || 'Standard (3-5 Days)'
@@ -228,7 +248,7 @@ export default function SellerDashboard() {
     }
 
     // ONBOARDING UI (Only for new vendors)
-    if (!isAuthorized && user?.email.toLowerCase() !== (process.env.NEXT_PUBLIC_ADMIN_EMAIL || '').toLowerCase()) {
+    if (!isAuthorized && !isAdminUser) {
         return (
             <div style={{ minHeight: '100vh', backgroundColor: '#f8fafc', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '2rem' }}>
                 <div style={{ background: 'white', padding: '3rem', borderRadius: '2rem', boxShadow: '0 20px 40px rgba(0,0,0,0.05)', width: '100%', maxWidth: '500px', textAlign: 'center' }}>
@@ -236,7 +256,7 @@ export default function SellerDashboard() {
                         <Building2 style={{ width: 32, height: 32 }} />
                     </div>
                     <h1 style={{ fontSize: '1.75rem', fontWeight: 900, marginBottom: '0.5rem' }}>Open your Shop</h1>
-                    <p style={{ color: '#64748b', marginBottom: '2rem' }}>Verify your logistics location to start listing materials on BuildBazaar.</p>
+                    <p style={{ color: '#64748b', marginBottom: '2rem' }}>Tell us about your shop to start listing materials on BuildBazaar.</p>
                     
                     <form onSubmit={handleOnboarding} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', textAlign: 'left' }}>
                         <div>
@@ -247,6 +267,15 @@ export default function SellerDashboard() {
                             <label style={{ fontSize: '0.85rem', fontWeight: 800, color: '#0f172a', display: 'block', marginBottom: '0.5rem' }}>Warehouse / Yard City</label>
                             <input required value={onboardingData.warehouseCity} onChange={e => setOnboardingData({...onboardingData, warehouseCity: e.target.value})} placeholder="e.g. Hubli" style={{ width: '100%', padding: '0.75rem 1rem', borderRadius: '0.75rem', border: '1px solid #e2e8f0', outline: 'none' }} />
                             <p style={{ fontSize: '0.75rem', color: '#94a3b8', marginTop: '0.5rem' }}>This ensures we only show your products to nearby buyers.</p>
+                        </div>
+                        <div>
+                            <label style={{ fontSize: '0.85rem', fontWeight: 800, color: '#0f172a', display: 'block', marginBottom: '0.5rem' }}>Mobile Number (for order calls)</label>
+                            <input required inputMode="numeric" value={onboardingData.phone} onChange={e => setOnboardingData({...onboardingData, phone: e.target.value})} placeholder="10-digit mobile" style={{ width: '100%', padding: '0.75rem 1rem', borderRadius: '0.75rem', border: '1px solid #e2e8f0', outline: 'none' }} />
+                        </div>
+                        <div>
+                            <label style={{ fontSize: '0.85rem', fontWeight: 800, color: '#0f172a', display: 'block', marginBottom: '0.5rem' }}>GST Number (optional)</label>
+                            <input value={onboardingData.gstin} onChange={e => setOnboardingData({...onboardingData, gstin: e.target.value.toUpperCase()})} placeholder="e.g. 29ABCDE1234F1Z5" maxLength={15} style={{ ...{ width: '100%', padding: '0.75rem 1rem', borderRadius: '0.75rem', border: '1px solid #e2e8f0', outline: 'none' }, fontFamily: 'monospace' }} />
+                            <p style={{ fontSize: '0.75rem', color: '#94a3b8', marginTop: '0.5rem' }}>Add your GSTIN to get the ✓ Verified badge after we check it. You can still sell without it.</p>
                         </div>
                         <button type="submit" disabled={uploading} style={{ background: '#f97316', color: 'white', padding: '1rem', borderRadius: '0.75rem', border: 'none', fontWeight: 800, cursor: 'pointer', marginTop: '1rem' }}>
                             {uploading ? 'Setting up...' : 'Activate Seller Account'}
@@ -324,6 +353,11 @@ export default function SellerDashboard() {
                         <button className="sidebar-btn" onClick={() => setActiveTab('inventory')} style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', padding: '1rem', borderRadius: '12px', border: 'none', background: activeTab === 'inventory' ? '#e2e8f0' : 'transparent', color: activeTab === 'inventory' ? '#0f172a' : '#64748b', fontWeight: 700, cursor: 'pointer', textAlign: 'left', transition: 'all 0.2s', fontSize: '1rem' }}>
                             <Package style={{ width: 20, height: 20 }} /> Manage Inventory
                         </button>
+                        {isAdminUser && (
+                            <button className="sidebar-btn" onClick={() => setActiveTab('dealers')} style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', padding: '1rem', borderRadius: '12px', border: 'none', background: activeTab === 'dealers' ? '#e2e8f0' : 'transparent', color: activeTab === 'dealers' ? '#0f172a' : '#64748b', fontWeight: 700, cursor: 'pointer', textAlign: 'left', fontSize: '1rem' }}>
+                                <ShieldCheck style={{ width: 20, height: 20 }} /> Dealers {dealers.filter(d => d.gstin && !d.verified).length > 0 && <span style={{ marginLeft: 'auto', background: '#f97316', color: 'white', fontSize: '0.75rem', padding: '0.1rem 0.5rem', borderRadius: '999px' }}>{dealers.filter(d => d.gstin && !d.verified).length}</span>}
+                            </button>
+                        )}
                     </div>
                 </div>
 
@@ -335,6 +369,13 @@ export default function SellerDashboard() {
                                 <h1 style={{ fontSize: '2rem', fontWeight: 900, color: '#0f172a' }}>Global Analytics</h1>
                                 <p style={{ color: '#64748b', fontSize: '1.1rem' }}>Live breakdown of platform metrics and incoming orders.</p>
                             </div>
+                            {dealer && (
+                                <div style={{ marginBottom: '1.5rem', padding: '1rem 1.25rem', borderRadius: '16px', border: '1px solid ' + (dealer.verified ? '#bbf7d0' : '#fed7aa'), background: dealer.verified ? '#f0fdf4' : '#fff7ed', fontWeight: 700, color: dealer.verified ? '#166534' : '#9a3412' }}>
+                                    {dealer.verified ? '✓ Verified dealer: your products show the Verified badge.'
+                                        : dealer.gstin ? '⏳ GST number received. We will verify it and add the ✓ Verified badge soon.'
+                                        : 'Add your GST number to get the ✓ Verified badge. Email or WhatsApp us your GSTIN.'}
+                                </div>
+                            )}
 
                             <div className="seller-grid">
                                 <StatCard title="Your Net Revenue Payout" value={`₹${revenue.toLocaleString('en-IN')}`} icon={DollarSign} trend="Deducted 3% Platform Fee" colorCode="#10b981" />
@@ -381,20 +422,22 @@ export default function SellerDashboard() {
                                                     <div style={{ fontWeight: 800 }}>₹{Number(order.vendor_payout || order.total_amount).toLocaleString('en-IN')}</div>
                                                 </div>
                                                 <div>
-                                                    <div style={{ fontSize: '0.75rem', fontWeight: 800, color: '#94a3b8', textTransform: 'uppercase' }}>Delivery Site</div>
-                                                    <div style={{ fontWeight: 600 }}>{order.project_name || 'Standard Site'}</div>
+                                                    <div style={{ fontSize: '0.75rem', fontWeight: 800, color: '#94a3b8', textTransform: 'uppercase' }}>Buyer</div>
+                                                    <div style={{ fontWeight: 600 }}>{order.customer_name}{order.buyer_phone && <> · <a href={'tel:' + order.buyer_phone} style={{ color: '#f97316' }}>{order.buyer_phone}</a></>}</div>
+                                                    <div style={{ fontSize: '0.85rem', color: '#64748b' }}>{order.shipping_address} {order.pincode}</div>
+                                                    <div style={{ fontSize: '0.85rem', color: '#64748b' }}>{order.delivery_date ? new Date(order.delivery_date).toLocaleDateString('en-IN') : 'Flexible'} {order.delivery_slot || ''} · {order.payment_method || 'COD'}</div>
                                                 </div>
                                             </div>
                                             <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
                                                 <select 
                                                     value={order.status || 'Processing'}
+                                                    disabled={!isAdminUser && order.status !== 'Processing'}
                                                     onChange={(e) => handleStatusUpdate(order.id, e.target.value)}
                                                     style={{ padding: '0.5rem 1rem', borderRadius: '0.5rem', border: '1px solid #cbd5e1', fontWeight: 700, outline: 'none', cursor: 'pointer', background: 'white' }}
                                                 >
-                                                    <option value="Processing">Processing</option>
-                                                    <option value="Dispatched">Dispatched</option>
-                                                    <option value="Delivered">Delivered</option>
-                                                    <option value="Cancelled">Cancelled</option>
+                                                    {(isAdminUser ? ['Processing', 'Dispatched', 'Delivered', 'Cancelled', 'Disputed']
+                                                        : order.status === 'Processing' ? ['Processing', 'Dispatched', 'Cancelled'] : [order.status]
+                                                    ).map(s => <option key={s} value={s}>{s}</option>)}
                                                 </select>
                                             </div>
                                         </div>
@@ -408,6 +451,33 @@ export default function SellerDashboard() {
                                                     </div>
                                                 ))}
                                             </div>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+
+                    {activeTab === 'dealers' && isAdminUser && (
+                        <div>
+                            <div style={{ marginBottom: '2rem' }}>
+                                <h1 style={{ fontSize: '2rem', fontWeight: 900, color: '#0f172a' }}>Dealers</h1>
+                                <p style={{ color: '#64748b', fontSize: '1.1rem' }}>Check each GSTIN on the GST portal. If the name and address match the shop, click Verify.</p>
+                            </div>
+                            {dealers.length === 0 && <p style={{ color: '#64748b' }}>No dealers yet.</p>}
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                                {dealers.map(d => (
+                                    <div key={d.id} style={{ background: 'white', borderRadius: '20px', border: '1px solid #e2e8f0', padding: '1.25rem 1.5rem', display: 'flex', flexWrap: 'wrap', gap: '1rem', justifyContent: 'space-between', alignItems: 'center' }}>
+                                        <div>
+                                            <div style={{ fontWeight: 900, fontSize: '1.1rem' }}>{d.shop_name} {d.verified && <span style={{ color: '#16a34a' }}>✓ Verified</span>}</div>
+                                            <div style={{ color: '#64748b', fontSize: '0.9rem' }}>{d.area} · <a href={'tel:' + d.phone} style={{ color: '#f97316' }}>{d.phone}</a> · joined {new Date(d.created_at).toLocaleDateString('en-IN')}</div>
+                                            <div style={{ fontFamily: 'monospace', marginTop: '0.25rem' }}>GSTIN: {d.gstin || '— not given —'}</div>
+                                        </div>
+                                        <div style={{ display: 'flex', gap: '0.5rem' }}>
+                                            {d.gstin && <a href="https://services.gst.gov.in/services/searchtp" target="_blank" rel="noreferrer" onClick={() => navigator.clipboard?.writeText(d.gstin)} style={{ padding: '0.6rem 1rem', borderRadius: '0.75rem', border: '1px solid #cbd5e1', fontWeight: 700, color: '#0f172a', textDecoration: 'none' }}>Copy GSTIN & open GST portal</a>}
+                                            {d.verified
+                                                ? <button onClick={() => handleVerifyDealer(d.id, false)} style={{ padding: '0.6rem 1rem', borderRadius: '0.75rem', border: '1px solid #fecaca', background: '#fef2f2', color: '#b91c1c', fontWeight: 800, cursor: 'pointer' }}>Remove badge</button>
+                                                : <button disabled={!d.gstin} onClick={() => handleVerifyDealer(d.id, true)} style={{ padding: '0.6rem 1rem', borderRadius: '0.75rem', border: 'none', background: d.gstin ? '#16a34a' : '#cbd5e1', color: 'white', fontWeight: 800, cursor: d.gstin ? 'pointer' : 'not-allowed' }}>Verify</button>}
                                         </div>
                                     </div>
                                 ))}

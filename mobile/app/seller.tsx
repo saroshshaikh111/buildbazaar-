@@ -3,7 +3,11 @@ import { StyleSheet, Text, View, ScrollView, TouchableOpacity, TextInput, Image,
 import { useRouter } from 'expo-router';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
-import { updateOrderStatus } from '../lib/api';
+import { updateOrderStatus, authedPost } from '../lib/api';
+import { gstinError } from '../lib/gstin';
+
+// Admin is set at build time (EXPO_PUBLIC_ADMIN_EMAIL); never hard-coded.
+const ADMIN_EMAIL = (process.env.EXPO_PUBLIC_ADMIN_EMAIL || '').toLowerCase();
 import { TrendingUp, Package, PackageOpen, DollarSign, Clock, Plus, X, Building2, ChevronLeft, Search, Image as ImageIcon } from 'lucide-react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -27,7 +31,8 @@ export default function SellerDashboard() {
   const [uploading, setUploading] = useState(false);
 
   const [isAuthorized, setIsAuthorized] = useState(false);
-  const [onboardingData, setOnboardingData] = useState({ businessName: '', warehouseCity: '' });
+  const [onboardingData, setOnboardingData] = useState({ businessName: '', warehouseCity: '', phone: '', gstin: '' });
+  const [dealer, setDealer] = useState<any>(null);
 
   useEffect(() => {
     if (!user) {
@@ -35,14 +40,16 @@ export default function SellerDashboard() {
       return;
     }
 
-    const adminEmail = 'admin@buildbazaar.com';
+    const adminEmail = ADMIN_EMAIL;
     const userEmail = (user?.email || '').toLowerCase();
-    const isAdmin = adminEmail && userEmail === adminEmail;
+    const isAdmin = !!adminEmail && userEmail === adminEmail;
 
-    const warehouseCity = user.user_metadata?.warehouse_city;
-    if (isAdmin || warehouseCity) {
-      setIsAuthorized(true);
-    }
+    if (isAdmin) setIsAuthorized(true);
+    // A seller is onboarded once they have a dealer profile (shop, phone, optional GSTIN)
+    supabase.from('dealers').select('*').eq('id', user.id).maybeSingle().then(({ data }) => {
+      if (data) { setDealer(data); setIsAuthorized(true); }
+      else if (!isAdmin) setLoading(false);
+    });
 
     async function fetchData() {
       try {
@@ -50,7 +57,8 @@ export default function SellerDashboard() {
         let productsQuery = supabase.from('products').select('*');
 
         if (!isAdmin) {
-          ordersQuery = ordersQuery.eq('user_id', user.id);
+          // Orders FOR this dealer's products (one order per dealer at checkout)
+          ordersQuery = ordersQuery.eq('seller_id', user.id);
           productsQuery = productsQuery.eq('seller_id', user.id);
         }
 
@@ -69,10 +77,8 @@ export default function SellerDashboard() {
       }
     }
     
-    if (user && (isAuthorized || (user.email.toLowerCase() === adminEmail))) {
+    if (user && (isAuthorized || isAdmin)) {
       fetchData();
-    } else if (user) {
-      setLoading(false);
     }
   }, [user, isAuthorized]);
 
@@ -80,23 +86,29 @@ export default function SellerDashboard() {
   const pendingCount = orders.filter(o => o.status === 'Processing').length;
 
   const handleOnboarding = async () => {
-    if (!onboardingData.businessName || !onboardingData.warehouseCity) {
-      Alert.alert('Required', 'Please fill in all details to activate your seller account.');
+    if (!onboardingData.businessName || !onboardingData.warehouseCity || !onboardingData.phone) {
+      Alert.alert('Required', 'Please fill in shop name, area and mobile number.');
+      return;
+    }
+    const gErr = gstinError(onboardingData.gstin);
+    if (gErr) {
+      Alert.alert('GST number', gErr + ' Leave it empty if you do not have one.');
       return;
     }
     setUploading(true);
     try {
-      const { error } = await supabase.auth.updateUser({
-        data: { 
-          business_name: onboardingData.businessName,
-          warehouse_city: onboardingData.warehouseCity 
-        }
+      const res = await authedPost('/api/dealer/register', {
+        shopName: onboardingData.businessName,
+        area: onboardingData.warehouseCity,
+        phone: onboardingData.phone,
+        gstin: onboardingData.gstin,
       });
-      if (error) throw error;
+      await supabase.auth.refreshSession();
+      setDealer(res.dealer);
       setIsAuthorized(true);
       setLoading(true); // Trigger re-fetch
     } catch (err: any) {
-      Alert.alert('Onboarding Failed', err.message);
+      Alert.alert('Could not save', err.message);
     } finally {
       setUploading(false);
     }
@@ -172,7 +184,6 @@ export default function SellerDashboard() {
         priceCurrent: Number(newProduct.priceCurrent),
         priceOld: newProduct.priceOld ? Number(newProduct.priceOld) : null,
         unit: newProduct.unit,
-        verified: true,
         seller_id: user?.id,
         origin_city: newProduct.originCity || user?.user_metadata?.warehouse_city || 'National',
         delivery_speed: newProduct.deliverySpeed || 'Standard (3-5 Days)'
@@ -235,7 +246,7 @@ export default function SellerDashboard() {
   }
 
   // ONBOARDING UI
-  if (!isAuthorized && user?.email.toLowerCase() !== 'admin@buildbazaar.com') {
+  if (!isAuthorized && !(ADMIN_EMAIL && (user?.email || '').toLowerCase() === ADMIN_EMAIL)) {
     return (
       <View style={styles.onboardingContainer}>
         <TouchableOpacity onPress={() => router.back()} style={{position: 'absolute', top: insets.top + 20, left: 20}}>
@@ -247,7 +258,7 @@ export default function SellerDashboard() {
             <Building2 color="#ea580c" size={32} />
           </View>
           <Text style={styles.onboardingTitle}>Open your Shop</Text>
-          <Text style={styles.onboardingDesc}>Verify your logistics location to start listing materials on BuildBazaar.</Text>
+          <Text style={styles.onboardingDesc}>Tell us about your shop to start listing materials on BuildBazaar.</Text>
           
           <Text style={styles.label}>Business Name</Text>
           <TextInput 
@@ -265,6 +276,27 @@ export default function SellerDashboard() {
             onChangeText={t => setOnboardingData({...onboardingData, warehouseCity: t})}
           />
           <Text style={styles.helpText}>This ensures we only show your products to nearby buyers.</Text>
+
+          <Text style={styles.label}>Mobile Number (for order calls)</Text>
+          <TextInput 
+            style={styles.input}
+            placeholder="10-digit mobile"
+            keyboardType="phone-pad"
+            maxLength={13}
+            value={onboardingData.phone}
+            onChangeText={t => setOnboardingData({...onboardingData, phone: t})}
+          />
+
+          <Text style={styles.label}>GST Number (optional)</Text>
+          <TextInput 
+            style={styles.input}
+            placeholder="e.g. 29ABCDE1234F1Z5"
+            autoCapitalize="characters"
+            maxLength={15}
+            value={onboardingData.gstin}
+            onChangeText={t => setOnboardingData({...onboardingData, gstin: t.toUpperCase()})}
+          />
+          <Text style={styles.helpText}>Add your GSTIN to get the ✓ Verified badge after we check it. You can still sell without it.</Text>
 
           <TouchableOpacity style={styles.primaryBtn} onPress={handleOnboarding} disabled={uploading}>
             {uploading ? <ActivityIndicator color="#fff" /> : <Text style={styles.primaryBtnText}>Activate Seller Account</Text>}
@@ -323,6 +355,15 @@ export default function SellerDashboard() {
           <View>
             <Text style={styles.sectionTitle}>Global Analytics</Text>
             <Text style={styles.sectionDesc}>Live breakdown of platform metrics and incoming orders.</Text>
+            {dealer && (
+              <View style={{ padding: 14, borderRadius: 14, marginBottom: 14, borderWidth: 1, borderColor: dealer.verified ? '#bbf7d0' : '#fed7aa', backgroundColor: dealer.verified ? '#f0fdf4' : '#fff7ed' }}>
+                <Text style={{ fontWeight: '700', color: dealer.verified ? '#166534' : '#9a3412' }}>
+                  {dealer.verified ? '✓ Verified dealer: your products show the Verified badge.'
+                    : dealer.gstin ? '⏳ GST number received. We will verify it and add the ✓ Verified badge soon.'
+                    : 'Add your GST number to get the ✓ Verified badge. WhatsApp us your GSTIN.'}
+                </Text>
+              </View>
+            )}
             
             <StatCard title="Net Revenue Payout" value={`₹${revenue.toLocaleString('en-IN')}`} IconComponent={DollarSign} trend="Deducted 3% Platform Fee" colorCode="#10b981" />
             <StatCard title="Total Active Products" value={products.length} IconComponent={Package} trend="Live catalog size" colorCode="#3b82f6" />
@@ -364,6 +405,12 @@ export default function SellerDashboard() {
                   </View>
                 </View>
 
+                <View style={{ paddingHorizontal: 16, paddingTop: 12 }}>
+                  <Text style={{ fontWeight: '800', color: '#0f172a' }}>{order.customer_name}{order.buyer_phone ? ' · ' + order.buyer_phone : ''}</Text>
+                  <Text style={{ color: '#64748b', marginTop: 2 }}>{order.shipping_address} {order.pincode}</Text>
+                  <Text style={{ color: '#64748b', marginTop: 2 }}>{order.delivery_date ? new Date(order.delivery_date).toLocaleDateString('en-IN') : 'Flexible'} {order.delivery_slot || ''} · {order.payment_method || 'COD'}</Text>
+                </View>
+
                 <View style={styles.orderItemsBox}>
                   {order.order_items?.map((item: any) => (
                     <View key={item.id} style={styles.orderItemRow}>
@@ -376,7 +423,9 @@ export default function SellerDashboard() {
                 <View style={styles.orderActions}>
                   <Text style={styles.statusUpdateLabel}>Update Status:</Text>
                   <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                    {['Processing', 'Dispatched', 'Delivered', 'Cancelled'].map(s => (
+                    {(ADMIN_EMAIL && (user?.email || '').toLowerCase() === ADMIN_EMAIL ? ['Processing', 'Dispatched', 'Delivered', 'Cancelled', 'Disputed']
+                      : order.status === 'Processing' ? ['Processing', 'Dispatched', 'Cancelled'] : [order.status]
+                    ).map((s: string) => (
                       <TouchableOpacity 
                         key={s}
                         style={[styles.statusChip, order.status === s && styles.statusChipActive]}

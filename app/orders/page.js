@@ -160,7 +160,7 @@ export default function OrdersPage() {
                                         {order.status === 'Dispatched' && (
                                             <div style={{display: 'flex', gap: '1rem', flexWrap: 'wrap', animation: 'fade-in 0.3s ease-out'}}>
                                                 <button onClick={() => handleUpdateStatus(order.id, 'Delivered')} style={{flex: '2 1 200px', padding: '1rem', backgroundColor: '#10b981', color: '#fff', border: 'none', borderRadius: '0.75rem', fontWeight: 900, fontSize: '0.8rem', cursor: 'pointer', display: 'flex', justifyContent: 'center', gap: '0.5rem', alignItems: 'center', boxShadow: '0 4px 6px -1px rgba(16, 185, 129, 0.2)'}}>
-                                                    <CheckCircle2 style={{width: 16, height: 16}} /> CONFIRM DELIVERY (RELEASE FUNDS)
+                                                    <CheckCircle2 style={{width: 16, height: 16}} /> CONFIRM DELIVERY
                                                 </button>
                                                 <button onClick={() => handleUpdateStatus(order.id, 'Disputed')} style={{flex: '1 1 100px', padding: '1rem', backgroundColor: '#fff', color: '#ef4444', border: '1px solid #ef4444', borderRadius: '0.75rem', fontSize: '0.8rem', fontWeight: 800, cursor: 'pointer'}}>
                                                     REPORT ISSUE
@@ -169,12 +169,12 @@ export default function OrdersPage() {
                                         )}
                                         {order.status === 'Delivered' && (
                                             <div style={{padding: '0.75rem', backgroundColor: '#ecfdf5', color: '#065f46', borderRadius: '0.5rem', fontSize: '0.8rem', fontWeight: 700, textAlign: 'center'}}>
-                                                Delivery confirmed. Funds have been released to the vendor.
+                                                Delivery confirmed. Thank you!
                                             </div>
                                         )}
                                         {order.status === 'Disputed' && (
                                             <div style={{padding: '0.75rem', backgroundColor: '#fef2f2', color: '#b91c1c', borderRadius: '0.5rem', fontSize: '0.8rem', fontWeight: 700, textAlign: 'center'}}>
-                                                Order disputed. Admin review in progress. Payment held in Escrow.
+                                                Problem reported. Our team will call you.
                                             </div>
                                         )}
                                     </div>

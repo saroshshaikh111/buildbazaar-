@@ -1,8 +1,6 @@
-// GET endpoint that returns escrow account details for UPI / Bank Transfer payments.
+// Retired: buyers now pay the dealer directly on delivery, so no platform bank details are shared.
 import { NextResponse } from 'next/server';
-import { getEscrowDetails } from '@/app/lib/paymentService';
 
 export async function GET() {
-    const details = getEscrowDetails();
-    return NextResponse.json(details);
+    return NextResponse.json({ error: 'Pay the dealer directly on delivery.' }, { status: 410 });
 }
