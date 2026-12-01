@@ -61,7 +61,7 @@ export default function CheckoutPage() {
         },
       };
 
-      // Live backend API: verifies the session token, validates prices, applies the 3% split, sends emails
+      // Live backend API: verifies the session token, validates prices, makes one order per dealer, sends emails
       const data = await authedPost('/api/checkout', orderPayload);
 
       // Success

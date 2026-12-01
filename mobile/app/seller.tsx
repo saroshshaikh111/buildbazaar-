@@ -82,7 +82,7 @@ export default function SellerDashboard() {
     }
   }, [user, isAuthorized]);
 
-  const revenue = orders.filter(o => o.status !== 'Cancelled').reduce((sum, order) => sum + Number(order.vendor_payout || order.total_amount || 0), 0);
+  const revenue = orders.filter(o => o.status !== 'Cancelled').reduce((sum, order) => sum + Number(order.total_amount || 0), 0);
   const pendingCount = orders.filter(o => o.status === 'Processing').length;
 
   const handleOnboarding = async () => {
@@ -365,7 +365,7 @@ export default function SellerDashboard() {
               </View>
             )}
             
-            <StatCard title="Net Revenue Payout" value={`₹${revenue.toLocaleString('en-IN')}`} IconComponent={DollarSign} trend="Deducted 3% Platform Fee" colorCode="#10b981" />
+            <StatCard title="Total Sales" value={`₹${revenue.toLocaleString('en-IN')}`} IconComponent={DollarSign} trend="No fee. Buyer pays you directly" colorCode="#10b981" />
             <StatCard title="Total Active Products" value={products.length} IconComponent={Package} trend="Live catalog size" colorCode="#3b82f6" />
             <StatCard title="Pending Fulfillment" value={pendingCount} IconComponent={Clock} trend={pendingCount > 0 ? "Requires attention" : "All orders fulfilled"} colorCode="#f59e0b" />
 
@@ -400,8 +400,8 @@ export default function SellerDashboard() {
                     <Text style={styles.orderMetaValue}>{order.id.split('-')[0].toUpperCase()}</Text>
                   </View>
                   <View style={styles.orderMeta}>
-                    <Text style={styles.orderMetaLabel}>PAYOUT</Text>
-                    <Text style={styles.orderMetaValue}>₹{Number(order.vendor_payout || order.total_amount).toLocaleString('en-IN')}</Text>
+                    <Text style={styles.orderMetaLabel}>ORDER VALUE</Text>
+                    <Text style={styles.orderMetaValue}>₹{Number(order.total_amount).toLocaleString('en-IN')}</Text>
                   </View>
                 </View>
 
