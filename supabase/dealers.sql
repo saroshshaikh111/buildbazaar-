@@ -24,7 +24,8 @@ create policy dealers_read on public.dealers for select to authenticated
 create or replace function public.products_guard()
 returns trigger language plpgsql security definer set search_path = '' as $$
 begin
-  if current_user in ('anon', 'authenticated') and not public.is_admin() then
+  -- security definer makes current_user the owner, so check the caller's JWT role instead
+  if coalesce(auth.role(), '') in ('anon', 'authenticated') and not public.is_admin() then
     new.verified := coalesce((select d.verified from public.dealers d where d.id = new.seller_id), false);
     if tg_op = 'INSERT' then
       new.rating := 0; new.reviews := 0;

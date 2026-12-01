@@ -102,7 +102,8 @@ export default function CheckoutPage() {
             setOrderId(data.orderId);
             setOrderSuccess(true);
             clearCart();
-            router.push(`/order-success/${data.orderId}`);
+            const others = (data.orderIds || []).filter(id => id !== data.orderId);
+            router.push(`/order-success/${data.orderId}${others.length ? `?more=${others.join(',')}` : ''}`);
         } catch (err) {
             console.error('Order Submission Failed:', err);
             alert(`Failed to place order. Error: ${err.message}`);
