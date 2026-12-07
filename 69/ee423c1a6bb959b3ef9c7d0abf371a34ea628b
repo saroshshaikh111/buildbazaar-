@@ -1,0 +1,45 @@
+app/page.js
+  s_bc0b20e3b8eb11::t_923b31427b2f3c 631
+mobile/app.json
+  s_bc0b20e3b8eb11::t_923b31427b2f3c 5,15
+app/api/account/delete/route.js
+  s_bc0b20e3b8eb11::t_923b31427b2f3c 1-101
+app/auth/page.js
+  s_bc0b20e3b8eb11::t_923b31427b2f3c 23-28,62,114,237-239
+  s_bc0b20e3b8eb11::t_69e2df26d453be 240
+mobile/app/(tabs)/account.tsx
+  s_bc0b20e3b8eb11::t_923b31427b2f3c 6-8,13,17-18,67-94,262-274,281-305
+  s_bc0b20e3b8eb11::t_007ceb80349563 306
+mobile/app/seller.tsx
+  s_bc0b20e3b8eb11::t_923b31427b2f3c 155,165,176
+app/privacy/page.js
+  s_bc0b20e3b8eb11::t_923b31427b2f3c 1-65
+app/delete-account/page.js
+  s_bc0b20e3b8eb11::t_923b31427b2f3c 1-93
+app/delete-account/layout.js
+  s_bc0b20e3b8eb11::t_923b31427b2f3c 1-8
+mobile/lib/api.ts
+  s_bc0b20e3b8eb11::t_923b31427b2f3c 18-23
+app/seller/page.js
+  s_bc0b20e3b8eb11::t_923b31427b2f3c 179
+mobile/app/auth.tsx
+  s_bc0b20e3b8eb11::t_923b31427b2f3c 2,5,308-309,520-523,525,527
+lib/emailService.js
+  s_bc0b20e3b8eb11::t_923b31427b2f3c 174-192
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "69ee423c1a6bb959b3ef9c7d0abf371a34ea628b",
+  "prompts": {},
+  "sessions": {
+    "s_bc0b20e3b8eb11": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "46d50590-043a-4b45-905e-e6245fbbaa82",
+        "model": "unknown"
+      },
+      "human_author": "saroshs <sarosh.shaikh@gupshup.io>"
+    }
+  }
+}
