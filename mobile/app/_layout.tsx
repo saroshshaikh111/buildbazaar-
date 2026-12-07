@@ -41,6 +41,10 @@ function RootLayoutNav() {
       <CartProvider>
           <Stack>
             <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+            <Stack.Screen name="auth" options={{ title: 'Login' }} />
+            <Stack.Screen name="checkout" options={{ title: 'Place Order' }} />
+            <Stack.Screen name="seller" options={{ title: 'My Shop' }} />
+            <Stack.Screen name="products/[id]" options={{ title: 'Product' }} />
             <Stack.Screen name="modal" options={{ presentation: 'modal' }} />
           </Stack>
       </CartProvider>
