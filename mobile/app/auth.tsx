@@ -4,12 +4,15 @@ import { useRouter, useLocalSearchParams } from 'expo-router';
 import { supabase } from '../lib/supabase';
 import { Building2, AlertTriangle, Smartphone, Mail } from 'lucide-react-native';
 
+// SMS OTP is not working yet. Set to true once the SMS provider is live.
+const PHONE_LOGIN_ENABLED = false;
+
 export default function AuthScreen() {
   const router = useRouter();
-  const { returnTo: rawReturnTo } = useLocalSearchParams();
-  const returnTo = rawReturnTo || '/';
+  const { returnTo: rawReturnTo, redirect } = useLocalSearchParams();
+  const returnTo = rawReturnTo || redirect || '/';
   
-  const [authMode, setAuthMode] = useState<'email' | 'phone'>('phone'); // default to phone
+  const [authMode, setAuthMode] = useState<'email' | 'phone'>('email');
   const [isLogin, setIsLogin] = useState(true);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -167,7 +170,7 @@ export default function AuthScreen() {
         </Text>
 
         {/* Tab Switcher: Mobile No vs Email */}
-        <View style={styles.tabContainer}>
+        {PHONE_LOGIN_ENABLED && <View style={styles.tabContainer}>
           <TouchableOpacity
             style={[styles.tab, authMode === 'phone' && styles.activeTab]}
             onPress={() => {
@@ -191,7 +194,7 @@ export default function AuthScreen() {
             <Mail color={authMode === 'email' ? '#0f172a' : '#64748b'} size={16} />
             <Text style={[styles.tabText, authMode === 'email' && styles.activeTabText]}>Email</Text>
           </TouchableOpacity>
-        </View>
+        </View>}
 
         {errorMsg ? (
           <View style={styles.errorBox}>
@@ -259,7 +262,7 @@ export default function AuthScreen() {
                 autoCapitalize="none"
                 value={email}
                 onChangeText={setEmail}
-                placeholder="name@company.com"
+                placeholder="you@gmail.com"
                 placeholderTextColor="#94a3b8"
               />
             </View>
@@ -301,7 +304,7 @@ export default function AuthScreen() {
         </TouchableOpacity>
 
         <Text style={styles.consentText}>
-          By continuing, you agree to BuildBazaar's Conditions of Use and Privacy Notice. Gated secure credentials apply.
+          By continuing, you agree to BuildBazaar's Conditions of Use and Privacy Notice.
         </Text>
       </View>
 

@@ -6,6 +6,20 @@ import { useAuth } from '../context/AuthContext';
 import { authedPost } from '../lib/api';
 import { ChevronLeft, Briefcase, CreditCard, Truck, ArrowRight, ShieldCheck, Calendar, Clock, Banknote } from 'lucide-react-native';
 
+// Next 14 days as tap buttons. Built from local date parts so the day never shifts by timezone.
+function deliveryDays() {
+  return Array.from({ length: 14 }, (_, i) => {
+    const d = new Date();
+    d.setDate(d.getDate() + i);
+    const value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const day = `${d.getDate()} ${MONTHS[d.getMonth()]}`;
+    const name = i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : WEEKDAYS[d.getDay()];
+    return { value, name, day };
+  });
+}
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
 export default function CheckoutPage() {
   const router = useRouter();
   const { cart, totalPrice, clearCart, totalItems } = useCart();
@@ -37,7 +51,7 @@ export default function CheckoutPage() {
 
   const handlePlaceOrder = async () => {
     if (!projectName || !customerName || !email || !phone || !shippingAddress || !pincode || !deliveryDate) {
-      Alert.alert('Incomplete Form', 'Please complete all required fields before placing your order.');
+      Alert.alert('Something is missing', 'Please fill all the boxes marked * and choose a delivery date.');
       return;
     }
 
@@ -66,24 +80,31 @@ export default function CheckoutPage() {
 
       // Success
       clearCart();
-      const refId = data.orderId.substring(0, 8).toUpperCase();
+      // One order per dealer, so a mixed cart returns several order ids
+      const ids: string[] = data.orderIds?.length ? data.orderIds : [data.orderId];
+      const refs = ids.map((id) => '#' + id.substring(0, 8).toUpperCase()).join(', ');
+      const many = ids.length > 1;
+      const placed = many
+        ? `Your cart had items from ${ids.length} dealers, so we made ${ids.length} orders: ${refs}`
+        : `Order number: ${refs}`;
+      const who = many ? 'Each dealer' : 'The dealer';
       const alertMsg = paymentMethod === 'UPI on Delivery'
-        ? `Order placed! Ref ID: ${refId}\n\nThe dealer will call you. Pay the dealer by UPI when the material reaches your site.`
-        : `Order placed! Ref ID: ${refId}\n\nThe dealer will call you. Pay cash when the material reaches your site.`;
+        ? `${placed}\n\n${who} will call you. Pay ${many ? 'each' : 'the'} dealer by UPI when the material reaches your site.`
+        : `${placed}\n\n${who} will call you. Pay ${many ? 'each' : 'the'} dealer in cash when the material reaches your site.`;
 
       Alert.alert(
-        'Procurement Confirmed',
+        'Order Placed',
         alertMsg,
         [
           { 
-            text: 'View Dashboard', 
+            text: 'See My Orders', 
             onPress: () => router.replace('/(tabs)/account') 
           }
         ]
       );
     } catch (err: any) {
       console.log('Order error:', err);
-      Alert.alert('Sourcing Failure', err.message || 'Failed to connect to order pipeline.');
+      Alert.alert('Order not placed', err.message || 'Please check your internet and try again.');
     } finally {
       setLoading(false);
     }
@@ -96,15 +117,15 @@ export default function CheckoutPage() {
         <TouchableOpacity onPress={() => router.back()} style={styles.navBackBtn}>
           <ChevronLeft color="#64748b" size={20} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Procurement Checkout</Text>
+        <Text style={styles.headerTitle}>Checkout</Text>
       </View>
 
       {/* Step Indicators */}
       <View style={styles.stepsContainer}>
         {[
-          { id: 1, label: 'Project', icon: Briefcase },
-          { id: 2, label: 'Tax', icon: CreditCard },
-          { id: 3, label: 'Logistics', icon: Truck }
+          { id: 1, label: 'Site', icon: Briefcase },
+          { id: 2, label: 'Bill', icon: CreditCard },
+          { id: 3, label: 'Delivery', icon: Truck }
         ].map((s) => (
           <TouchableOpacity 
             key={s.id} 
@@ -121,7 +142,7 @@ export default function CheckoutPage() {
       {/* Step 1: Project Info */}
       {step === 1 && (
         <View style={styles.formCard}>
-          <Text style={styles.sectionHeader}>Where are we building?</Text>
+          <Text style={styles.sectionHeader}>Where should we deliver?</Text>
           
           <View style={styles.inputGroup}>
             <Text style={styles.label}>Project / Site Name *</Text>
@@ -135,23 +156,23 @@ export default function CheckoutPage() {
           </View>
 
           <View style={styles.inputGroup}>
-            <Text style={styles.label}>Site Contact Person *</Text>
+            <Text style={styles.label}>Contact Person *</Text>
             <TextInput
               style={styles.input}
               value={customerName}
               onChangeText={setCustomerName}
-              placeholder="Full name of site manager"
+              placeholder="Full name"
               placeholderTextColor="#94a3b8"
             />
           </View>
 
           <View style={styles.inputGroup}>
-            <Text style={styles.label}>Site Email *</Text>
+            <Text style={styles.label}>Email *</Text>
             <TextInput
               style={styles.input}
               value={email}
               onChangeText={setEmail}
-              placeholder="you@company.com"
+              placeholder="you@gmail.com"
               placeholderTextColor="#94a3b8"
               keyboardType="email-address"
               autoCapitalize="none"
@@ -205,10 +226,10 @@ export default function CheckoutPage() {
       {/* Step 2: Tax & Billing */}
       {step === 2 && (
         <View style={styles.formCard}>
-          <Text style={styles.sectionHeader}>Billing Intelligence</Text>
+          <Text style={styles.sectionHeader}>Bill Details</Text>
 
           <View style={styles.inputGroup}>
-            <Text style={styles.label}>Business / GSTIN (Optional)</Text>
+            <Text style={styles.label}>GST Number (optional)</Text>
             <TextInput
               style={[styles.input, { fontFamily: 'monospace', letterSpacing: 1 }]}
               value={gstin}
@@ -220,7 +241,7 @@ export default function CheckoutPage() {
           </View>
 
           <View style={styles.inputGroup}>
-            <Text style={styles.label}>Registered Business Name</Text>
+            <Text style={styles.label}>Business Name (optional)</Text>
             <TextInput
               style={styles.input}
               value={businessName}
@@ -245,21 +266,29 @@ export default function CheckoutPage() {
       {/* Step 3: Logistics */}
       {step === 3 && (
         <View style={styles.formCard}>
-          <Text style={styles.sectionHeader}>Site Logistics</Text>
+          <Text style={styles.sectionHeader}>Delivery and Payment</Text>
 
           <View style={styles.inputGroup}>
-            <Text style={styles.label}>Preferred Delivery Date (YYYY-MM-DD) *</Text>
-            <TextInput
-              style={styles.input}
-              value={deliveryDate}
-              onChangeText={setDeliveryDate}
-              placeholder="e.g. 2026-06-15"
-              placeholderTextColor="#94a3b8"
-            />
+            <Text style={styles.label}>Delivery Date *</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+              {deliveryDays().map((d) => {
+                const active = deliveryDate === d.value;
+                return (
+                  <TouchableOpacity
+                    key={d.value}
+                    style={[styles.dateBtn, active && styles.paymentMethodBtnActive]}
+                    onPress={() => setDeliveryDate(d.value)}
+                  >
+                    <Text style={[styles.paymentMethodText, active && styles.paymentMethodTextActive]}>{d.name}</Text>
+                    <Text style={[styles.dateBtnDay, active && styles.paymentMethodTextActive]}>{d.day}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
           </View>
 
           <View style={styles.inputGroup}>
-            <Text style={styles.label}>Unloading Slot *</Text>
+            <Text style={styles.label}>Delivery Time *</Text>
             <TextInput
               style={styles.input}
               value={deliverySlot}
@@ -345,7 +374,7 @@ export default function CheckoutPage() {
                 <ActivityIndicator color="#ffffff" size="small" />
               ) : (
                 <>
-                  <Text style={styles.checkoutBtnText}>FINALIZE ORDER</Text>
+                  <Text style={styles.checkoutBtnText}>PLACE ORDER</Text>
                   <ArrowRight color="#ffffff" size={16} />
                 </>
               )}
@@ -572,58 +601,20 @@ const styles = StyleSheet.create({
   paymentMethodTextActive: {
     color: '#ffffff',
   },
-  escrowCard: {
-    backgroundColor: '#f0fdf4',
+  dateBtn: {
+    alignItems: 'center',
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderRadius: 10,
     borderWidth: 1.5,
-    borderColor: '#bbf7d0',
-    borderRadius: 12,
-    padding: 14,
-    marginBottom: 16,
+    borderColor: '#e2e8f0',
+    backgroundColor: '#f8fafc',
+    marginRight: 8,
   },
-  escrowHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginBottom: 4,
-  },
-  escrowTitle: {
-    fontSize: 13,
-    fontWeight: '900',
-    color: '#166534',
-  },
-  escrowSubtitle: {
-    fontSize: 11,
-    color: '#15803d',
-    lineHeight: 16,
-    marginBottom: 10,
-  },
-  escrowDetailsBox: {
-    backgroundColor: '#ffffff',
-    borderRadius: 8,
-    padding: 10,
-    borderWidth: 1,
-    borderColor: '#dcfce7',
-    marginBottom: 8,
-    gap: 6,
-  },
-  escrowRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  escrowLabel: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#64748b',
-  },
-  escrowValue: {
+  dateBtnDay: {
     fontSize: 12,
-    fontWeight: '800',
-    color: '#0f172a',
+    fontWeight: '600',
+    color: '#64748b',
+    marginTop: 2,
   },
-  escrowNote: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: '#15803d',
-  }
 });

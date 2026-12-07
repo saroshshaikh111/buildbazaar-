@@ -28,7 +28,7 @@ export default function CartScreen() {
     } else {
       Alert.alert(
         'Authentication Required',
-        'You need to log in to complete your procurement checkout.',
+        'Please log in to place your order.',
         [
           { text: 'Cancel', style: 'cancel' },
           { 

@@ -48,7 +48,7 @@ export default function AccountScreen() {
           text: 'Confirm', 
           onPress: async () => {
             try {
-              // Server verifies ownership, updates status and sends the escrow email
+              // Server verifies ownership, updates status and sends the email
               await updateOrderStatus(orderId, newStatus);
               setOrders((prevOrders: any[]) => prevOrders.map(o => o.id === orderId ? { ...o, status: newStatus } : o));
               Alert.alert('Success', `Order marked as ${newStatus}.`);
@@ -78,7 +78,7 @@ export default function AccountScreen() {
               Build<Text style={styles.orangeLogoText}>Bazaar</Text><Text style={styles.dotComText}>.com</Text>
             </Text>
           </TouchableOpacity>
-          <Text style={styles.headerTitleText}>Pro Console</Text>
+          <Text style={styles.headerTitleText}>My Account</Text>
         </View>
       </View>
 
@@ -86,9 +86,9 @@ export default function AccountScreen() {
         {!user ? (
           <View style={styles.loginGateBox}>
             <User color="#64748b" size={64} style={styles.gateIcon} />
-            <Text style={styles.gateTitle}>Pro Sourcing Console</Text>
+            <Text style={styles.gateTitle}>My Account</Text>
             <Text style={styles.gateDesc}>
-              Log in to manage project allocations, save checkout details, and track dispatch shipments in real-time.
+              Log in to place orders and see your order status.
             </Text>
             <TouchableOpacity 
               style={styles.loginBtn}
@@ -107,7 +107,7 @@ export default function AccountScreen() {
                 </Text>
               </View>
               <View style={styles.userInfo}>
-                <Text style={styles.userRole}>CONTRACTOR CONSOLE</Text>
+                <Text style={styles.userRole}>MY ACCOUNT</Text>
                 <Text style={styles.userEmail}>{user.email}</Text>
               </View>
               <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout}>
@@ -122,7 +122,7 @@ export default function AccountScreen() {
                 <Text style={styles.feedbackCardTitle}>Help Us Improve BuildBazaar</Text>
               </View>
               <Text style={styles.feedbackCardDesc}>
-                Testing our procurement app? Share your review or feature request directly on Google Play to help us launch public!
+                Tell us what you like and what we should fix.
               </Text>
               <TouchableOpacity 
                 style={styles.feedbackBtn} 
@@ -136,19 +136,19 @@ export default function AccountScreen() {
             {/* Sourcing Order History */}
             <View style={styles.historyHeader}>
               <ClipboardList color="#0f172a" size={20} />
-              <Text style={styles.historyTitle}>Procurement Log</Text>
+              <Text style={styles.historyTitle}>My Orders</Text>
             </View>
 
             {loadingOrders ? (
               <ActivityIndicator color="#ea580c" size="large" style={{ marginVertical: 20 }} />
             ) : orders.length === 0 ? (
               <View style={styles.emptyHistory}>
-                <Text style={styles.emptyHistoryText}>No orders dispatched yet.</Text>
+                <Text style={styles.emptyHistoryText}>No orders yet.</Text>
                 <TouchableOpacity 
                   style={styles.startOrderBtn}
                   onPress={() => router.push('/(tabs)/products')}
                 >
-                  <Text style={styles.startOrderBtnText}>Start Sourcing Materials</Text>
+                  <Text style={styles.startOrderBtnText}>See Materials</Text>
                 </TouchableOpacity>
               </View>
             ) : (
@@ -203,7 +203,7 @@ export default function AccountScreen() {
                         style={styles.confirmDeliveryBtn}
                         onPress={() => handleUpdateStatus(order.id, 'Delivered')}
                       >
-                        <Text style={styles.confirmDeliveryBtnText}>Confirm Delivery (Release Escrow)</Text>
+                        <Text style={styles.confirmDeliveryBtnText}>Confirm Delivery</Text>
                       </TouchableOpacity>
                       <TouchableOpacity 
                         style={styles.reportIssueBtn}

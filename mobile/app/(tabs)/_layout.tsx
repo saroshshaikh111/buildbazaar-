@@ -62,7 +62,7 @@ export default function TabLayout() {
         name="cart"
         options={{
           title: 'Cart',
-          headerTitle: 'Procurement Cart',
+          headerTitle: 'Cart',
           tabBarBadge: totalItems > 0 ? totalItems : undefined,
           tabBarBadgeStyle: {
             backgroundColor: '#ea580c',
@@ -77,7 +77,7 @@ export default function TabLayout() {
         name="account"
         options={{
           title: 'Account',
-          headerTitle: 'Pro Console',
+          headerTitle: 'My Account',
           tabBarIcon: ({ color }) => <View pointerEvents="none"><User color={color} size={24} /></View>,
         }}
       />
