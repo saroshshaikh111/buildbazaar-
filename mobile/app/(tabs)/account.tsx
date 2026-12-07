@@ -3,16 +3,19 @@ import { StyleSheet, Text, View, ScrollView, TouchableOpacity, FlatList, Activit
 import { useRouter } from 'expo-router';
 import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../lib/supabase';
-import { updateOrderStatus } from '../../lib/api';
-import { User, ClipboardList, LogOut, CheckCircle, Clock, Building2, MessageSquare, Star } from 'lucide-react-native';
+import { useCart } from '../../context/CartContext';
+import { updateOrderStatus, deleteAccount, PRIVACY_URL } from '../../lib/api';
+import { User, ClipboardList, LogOut, CheckCircle, Clock, Building2, MessageSquare, Star, Trash2, ShieldCheck } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export default function AccountScreen() {
   const router = useRouter();
-  const { user, logout } = useAuth();
+  const { user, logout, setUser } = useAuth();
   const [orders, setOrders] = useState<any[]>([]);
   const [loadingOrders, setLoadingOrders] = useState(false);
   const insets = useSafeAreaInsets();
+  const { clearCart } = useCart();
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     async function fetchOrders() {
@@ -57,6 +60,34 @@ export default function AccountScreen() {
             }
           }
         }
+      ]
+    );
+  };
+
+  const runDelete = async () => {
+    setDeleting(true);
+    try {
+      await deleteAccount();
+      clearCart();
+      setOrders([]);
+      // The account is gone on the server, so only clear the login saved on this phone.
+      await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+      setUser(null); // even if the sign-out call could not reach the server
+      Alert.alert('Account deleted', 'Your BuildBazaar account is deleted.');
+    } catch (err: any) {
+      Alert.alert('Account not deleted', err.message || 'Please try again.');
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const handleDeleteAccount = () => {
+    Alert.alert(
+      'Delete your account?',
+      'This deletes your login, and your name, phone and address from past orders. If you have a shop, its products are deleted too. Orders not sent yet are cancelled. This cannot be undone.',
+      [
+        { text: 'Keep my account', style: 'cancel' },
+        { text: 'Delete', style: 'destructive', onPress: runDelete },
       ]
     );
   };
@@ -228,12 +259,51 @@ export default function AccountScreen() {
           )}
         </View>
       )}
+
+        <View style={styles.legalBox}>
+          <TouchableOpacity style={styles.legalRow} onPress={() => Linking.openURL(PRIVACY_URL).catch(() => {})}>
+            <ShieldCheck color="#475569" size={20} />
+            <Text style={styles.legalText}>Privacy Policy</Text>
+          </TouchableOpacity>
+          {user && (
+            <TouchableOpacity style={[styles.legalRow, styles.deleteRow]} onPress={handleDeleteAccount} disabled={deleting}>
+              {deleting ? <ActivityIndicator color="#dc2626" size="small" /> : <Trash2 color="#dc2626" size={20} />}
+              <Text style={[styles.legalText, styles.deleteText]}>{deleting ? 'Deleting…' : 'Delete my account'}</Text>
+            </TouchableOpacity>
+          )}
+        </View>
       </ScrollView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  legalBox: {
+    backgroundColor: '#ffffff',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    marginHorizontal: 16,
+    marginBottom: 32,
+  },
+  legalRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 16,
+  },
+  legalText: {
+    marginLeft: 12,
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#334155',
+  },
+  deleteRow: {
+    borderTopWidth: 1,
+    borderTopColor: '#e2e8f0',
+  },
+  deleteText: {
+    color: '#dc2626',
+  },
   container: {
     flex: 1,
     backgroundColor: '#f8fafc',

@@ -15,6 +15,12 @@ export async function authedPost(path: string, body: unknown) {
   return data;
 }
 
+export const PRIVACY_URL = `${API_BASE}/privacy`;
+
+export function deleteAccount() {
+  return authedPost('/api/account/delete', { confirm: 'DELETE' });
+}
+
 export function updateOrderStatus(orderId: string, status: string) {
   return authedPost('/api/orders/status', { orderId, status });
 }

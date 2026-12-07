@@ -20,6 +20,12 @@ export default function AuthPage() {
 
     const router = require('next/navigation').useRouter();
 
+    // After sign-in, go back to the page that asked for it (own pages only).
+    const goNext = () => {
+        const next = new URLSearchParams(window.location.search).get('next') || '/';
+        router.push(/^\/[a-z0-9-]/i.test(next) ? next : '/');
+    };
+
     const handleGoogleAuth = async () => {
         const { error } = await supabase.auth.signInWithOAuth({
             provider: 'google',
@@ -53,7 +59,7 @@ export default function AuthPage() {
                 type: 'sms'
             });
             if (error) throw error;
-            router.push('/');
+            goNext();
         } catch (err) {
             alert(err.message || "Invalid code. Please try again.");
         } finally {
@@ -105,7 +111,7 @@ export default function AuthPage() {
                     password: password
                 });
                 if (error) throw error;
-                router.push('/');
+                goNext();
             } else {
                 const { error } = await supabase.auth.signUp({
                     email: email.trim(),
@@ -227,6 +233,10 @@ export default function AuthPage() {
                             )}
                         </button>
                     </form>
+
+                    <p style={{textAlign: 'center', marginTop: '1rem', color: 'var(--slate-500)', fontSize: '0.875rem'}}>
+                        By continuing, you agree to our <Link href="/privacy" style={{color: 'var(--primary-orange)', fontWeight: 600}}>Privacy Policy</Link>.
+                    </p>
 
                     <p style={{textAlign: 'center', marginTop: '2rem', color: 'var(--slate-500)'}}>
                         {isLogin ? "Don't have an account? " : "Already have an account? "}

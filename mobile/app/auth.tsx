@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { StyleSheet, Text, View, TextInput, TouchableOpacity, ActivityIndicator, Alert, ScrollView } from 'react-native';
+import { StyleSheet, Text, View, TextInput, TouchableOpacity, ActivityIndicator, Alert, ScrollView, Linking } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { supabase } from '../lib/supabase';
+import { PRIVACY_URL } from '../lib/api';
 import { Building2, AlertTriangle, Smartphone, Mail } from 'lucide-react-native';
 
 // SMS OTP is not working yet. Set to true once the SMS provider is live.
@@ -304,7 +305,8 @@ export default function AuthScreen() {
         </TouchableOpacity>
 
         <Text style={styles.consentText}>
-          By continuing, you agree to BuildBazaar's Conditions of Use and Privacy Notice.
+          By continuing, you agree to our{' '}
+          <Text style={styles.consentLink} onPress={() => Linking.openURL(PRIVACY_URL).catch(() => {})}>Privacy Policy</Text>.
         </Text>
       </View>
 
@@ -515,10 +517,14 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '800',
   },
+  consentLink: {
+    color: '#c2410c',
+    textDecorationLine: 'underline',
+  },
   consentText: {
-    fontSize: 10,
+    fontSize: 13,
     color: '#64748b',
-    lineHeight: 14,
+    lineHeight: 20,
     textAlign: 'center',
     marginTop: 16,
     fontWeight: '600',

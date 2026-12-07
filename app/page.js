@@ -628,7 +628,7 @@ export default function BuildBazaar() {
                     <div className="footer-bottom">
                         <p>&copy; 2026 BuildBazaar. All rights reserved.</p>
                         <div className="footer-legal">
-                            <a href="#">Terms</a><a href="#">Privacy</a><a href="#">Cookies</a>
+                            <Link href="/privacy">Privacy Policy</Link><Link href="/delete-account">Delete account</Link>
                         </div>
                     </div>
                 </div>

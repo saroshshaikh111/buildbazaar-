@@ -176,7 +176,7 @@ export default function SellerDashboard() {
             if (newProduct.file) {
                 const fileExt = newProduct.file.name.split('.').pop();
                 const fileName = `${Math.random()}.${fileExt}`;
-                const filePath = `${fileName}`;
+                const filePath = `${user.id}/${fileName}`; // own folder, so account deletion can find it
 
                 const { error: uploadError, data } = await supabase.storage
                     .from('product-images')

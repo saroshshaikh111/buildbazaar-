@@ -152,6 +152,7 @@ export default function SellerDashboard() {
         // Prepare file for upload
         const fileExt = newProduct.fileUri.split('.').pop() || 'jpeg';
         const fileName = `${Math.random()}.${fileExt}`;
+        const filePath = `${user?.id}/${fileName}`; // own folder, so account deletion can find it
         const formData = new FormData();
         formData.append('file', {
           uri: newProduct.fileUri,
@@ -161,7 +162,7 @@ export default function SellerDashboard() {
 
         const { data, error: uploadError } = await supabase.storage
           .from('product-images')
-          .upload(fileName, formData, {
+          .upload(filePath, formData, {
             contentType: `image/${fileExt}`
           });
 
@@ -172,7 +173,7 @@ export default function SellerDashboard() {
 
         const { data: publicUrlData } = supabase.storage
           .from('product-images')
-          .getPublicUrl(fileName);
+          .getPublicUrl(filePath);
         
         imageUrl = publicUrlData.publicUrl;
       }
