@@ -88,7 +88,7 @@ export default function OrderSuccessPage() {
                     </Link>
                     <div style={{display: 'flex', alignItems: 'center', gap: '0.5rem'}}>
                         <Building2 style={{width: '20px', height: '20px', color: '#f97316'}} />
-                        <span style={{fontWeight: 900, fontSize: '0.65rem', textTransform: 'uppercase', letterSpacing: '0.4em'}}>Order Success</span>
+                        <span style={{fontWeight: 900, fontSize: '0.65rem', textTransform: 'uppercase', letterSpacing: '0.4em'}}>Your Order</span>
                     </div>
                 </div>
             </nav>
@@ -100,7 +100,7 @@ export default function OrderSuccessPage() {
                     <div style={{backgroundColor: '#0f172a', padding: '3rem', textAlign: 'center', position: 'relative', overflow: 'hidden'}}>
                         <div style={{position: 'absolute', top: 0, right: 0, width: '256px', height: '256px', backgroundColor: 'rgba(249, 115, 22, 0.1)', filter: 'blur(100px)', marginRight: '-128px', marginTop: '-128px'}}></div>
                         <CheckCircle2 style={{width: '64px', height: '64px', color: '#f97316', margin: '0 auto 1.5rem'}} />
-                        <h1 style={{fontSize: '1.875rem', fontWeight: 900, color: '#fff', margin: '0 0 0.5rem 0'}}>Order Placed</h1>
+                        <h1 style={{fontSize: '1.875rem', fontWeight: 900, color: '#fff', margin: '0 0 0.5rem 0'}}>{order.status === 'Processing' ? 'Order Placed' : `Order ${order.status}`}</h1>
                         <p style={{color: '#94a3b8', fontWeight: 900, fontSize: '0.875rem', letterSpacing: '0.1em', textTransform: 'uppercase', margin: 0}}>Order Ref: {order.id.slice(0,8).toUpperCase()}</p>
                     </div>
 
@@ -125,27 +125,27 @@ export default function OrderSuccessPage() {
                                 </div>
                             </div>
                             <div style={{flex: 1, minWidth: '200px'}}>
-                                <span style={{fontSize: '0.65rem', fontWeight: 900, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.1em', display: 'block', marginBottom: '0.5rem'}}>Scheduled Arrival</span>
+                                <span style={{fontSize: '0.65rem', fontWeight: 900, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.1em', display: 'block', marginBottom: '0.5rem'}}>Delivery date</span>
                                 <div style={{display: 'flex', alignItems: 'flex-start', gap: '0.75rem'}}>
                                     <Clock style={{width: '16px', height: '16px', color: '#f97316', marginTop: '4px', flexShrink: 0}} />
                                     <div>
-                                        <p style={{fontSize: '0.875rem', fontWeight: 900, color: '#0f172a', margin: '0 0 0.25rem 0'}}>{order.delivery_date ? new Date(order.delivery_date).toLocaleDateString() : 'TBD'}</p>
+                                        <p style={{fontSize: '0.875rem', fontWeight: 900, color: '#0f172a', margin: '0 0 0.25rem 0'}}>{order.delivery_date ? new Date(order.delivery_date).toLocaleDateString() : 'The dealer will tell you'}</p>
                                         <p style={{fontSize: '0.65rem', fontWeight: 900, color: '#64748b', textTransform: 'uppercase', margin: 0}}>{order.delivery_slot}</p>
                                     </div>
                                 </div>
                             </div>
                             <div style={{flex: 1, minWidth: '200px'}}>
-                                <span style={{fontSize: '0.65rem', fontWeight: 900, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.1em', display: 'block', marginBottom: '0.5rem'}}>GST Registration</span>
+                                <span style={{fontSize: '0.65rem', fontWeight: 900, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.1em', display: 'block', marginBottom: '0.5rem'}}>GST number</span>
                                 <div style={{display: 'flex', alignItems: 'flex-start', gap: '0.75rem'}}>
                                     <FileText style={{width: '16px', height: '16px', color: '#f97316', marginTop: '4px', flexShrink: 0}} />
-                                    <p style={{fontSize: '0.875rem', fontWeight: 900, color: '#0f172a', textTransform: 'uppercase', margin: 0}}>{order.gstin || 'B2C Transaction'}</p>
+                                    <p style={{fontSize: '0.875rem', fontWeight: 900, color: '#0f172a', textTransform: 'uppercase', margin: 0}}>{order.gstin || 'Not given'}</p>
                                 </div>
                             </div>
                         </div>
 
                         {/* Order Items Table */}
                         <div style={{marginBottom: '3rem'}}>
-                            <h2 style={{fontSize: '0.75rem', fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.3em', color: '#94a3b8', margin: '0 0 1.5rem 0'}}>Manifest Breakdown</h2>
+                            <h2 style={{fontSize: '0.75rem', fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.3em', color: '#94a3b8', margin: '0 0 1.5rem 0'}}>Items</h2>
                             <div style={{display: 'flex', flexDirection: 'column', gap: '1rem'}}>
                                 {order.order_items?.map((item, idx) => (
                                     <div key={idx} style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '1rem', backgroundColor: '#f8fafc', borderRadius: '1rem', border: '1px solid #f1f5f9'}}>

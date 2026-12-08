@@ -5,29 +5,26 @@ import { sendOrderPlaced, sendDealerNewOrder } from '@/lib/emailService';
 export async function POST(request) {
     try {
         const body = await request.json();
-        const { cart, formData = {}, userId: bodyUserId } = body;
+        const { cart, formData = {} } = body;
 
         if (!Array.isArray(cart) || cart.length === 0) {
             return NextResponse.json({ error: 'Cart is empty' }, { status: 400 });
         }
 
-        // 1. IDENTITY: Trust only a verified Supabase session token.
-        //    Web (and mobile >= 1.0.3) send `Authorization: Bearer <access_token>`.
-        //    LEGACY: mobile 1.0.2 (live in Play testing) sends no token, only body.userId.
-        //    We accept that temporarily so testers' checkout keeps working.
-        //    TODO: once 1.0.3+ is the only build in use, return 401 when no token.
-        let userId = null;
-        const hasAuthHeader = !!request.headers.get('authorization');
-        if (hasAuthHeader) {
-            const authUser = await getRequestUser(request);
-            if (!authUser) {
-                return NextResponse.json({ error: 'Your session has expired. Please log in again.' }, { status: 401 });
-            }
-            userId = authUser.id;
-        } else if (bodyUserId) {
-            console.warn('Checkout without auth token (legacy mobile client).');
-            userId = bodyUserId;
+        // 1. IDENTITY: only a logged-in user (Authorization: Bearer <access_token>) can order.
+        const authUser = await getRequestUser(request);
+        if (!authUser) {
+            return NextResponse.json({ error: 'Please log in again. If this keeps happening, update the BuildBazaar app.' }, { status: 401 });
         }
+        const userId = authUser.id;
+
+        // The dealer needs these to call and deliver.
+        const text = v => String(v ?? '').trim();
+        const missing = !text(formData.customerName) ? 'contact person name'
+            : !/^[6-9]\d{9}$/.test(text(formData.phone).replace(/\D/g, '').slice(-10)) ? 'valid 10-digit mobile number'
+            : !text(formData.shippingAddress) ? 'site address'
+            : !/^\d{6}$/.test(text(formData.pincode)) ? '6-digit pincode' : '';
+        if (missing) return NextResponse.json({ error: `Please enter the ${missing}.` }, { status: 400 });
 
         // 2. SECURE VALIDATION: live prices, titles and dealer come from the DB, never the client.
         const productIds = cart.map(item => item.id);
@@ -77,7 +74,7 @@ export async function POST(request) {
                     buyer_email: formData.email || '',
                     buyer_phone: formData.phone || '',
                     shipping_address: formData.shippingAddress,
-                    pincode: formData.pincode,
+                    pincode: text(formData.pincode),
                     project_name: formData.projectName,
                     gstin: formData.gstin,
                     total_amount: g.total,

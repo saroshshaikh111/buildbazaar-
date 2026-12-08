@@ -1,63 +1,31 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { StyleSheet, Text, View, FlatList, TextInput, TouchableOpacity, Image, ActivityIndicator, Dimensions, Modal } from 'react-native';
-import { useRouter, Link, useLocalSearchParams } from 'expo-router';
+import { useRouter, Link, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { supabase } from '../../lib/supabase';
 import { useCart } from '../../context/CartContext';
-import { Search, Star, Filter, Package, Building2, MapPin, ShoppingCart, User, ShieldCheck } from 'lucide-react-native';
+import { Search, Package, Building2, MapPin, ShoppingCart, User, ShieldCheck } from 'lucide-react-native';
+import ProductImage from '../../components/ProductImage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const { width } = Dimensions.get('window');
-
-const mockProducts = [
-  {
-    id: 'p1', title: 'UltraTech Cement OPC 53', brand: 'UltraTech', verified: true,
-    tag: 'Best Seller', rating: 4.8, reviews: 2340, priceCurrent: 450, priceOld: 480,
-    unit: 'per bag (50kg)', images: ['/products/cement.png'], category: 'Cement', origin_city: 'National'
-  },
-  {
-    id: 'p2', title: 'Tata Tiscon TMT Bars 12mm', brand: 'Tata Steel', verified: true,
-    tag: 'Top Rated', rating: 4.9, reviews: 1120, priceCurrent: 65500, priceOld: 68000,
-    unit: 'per tonne', images: ['/products/tmt_bars.png'], category: 'Steel & TMT', origin_city: 'National'
-  },
-  {
-    id: 'p3', title: 'First Class Red Bricks', brand: 'Local Supplier', verified: true,
-    tag: 'Bulk Deal', rating: 4.3, reviews: 870, priceCurrent: 8, priceOld: 10,
-    unit: 'per piece', images: ['/products/red_bricks.png'], category: 'Bricks & Blocks', origin_city: 'Delhi'
-  },
-  {
-    id: 'p4', title: 'Finolex CPVC Pipes 1"', brand: 'Finolex', verified: true,
-    tag: '', rating: 4.5, reviews: 560, priceCurrent: 245, priceOld: 280,
-    unit: 'per 3m length', images: ['/products/cpvc_pipes.png'], category: 'Plumbing', origin_city: 'National'
-  },
-  {
-    id: 'p5', title: 'Havells LifeLine Wire 1.5mm', brand: 'Havells', verified: true,
-    tag: 'Popular', rating: 4.7, reviews: 1230, priceCurrent: 1450, priceOld: 1650,
-    unit: 'per 90m coil', images: ['/products/electrical_wire.png'], category: 'Electricals', origin_city: 'National'
-  },
-  {
-    id: 'p6', title: 'Asian Paints Ace Exterior', brand: 'Asian Paints', verified: true,
-    tag: '', rating: 4.4, reviews: 980, priceCurrent: 2150, priceOld: 2500,
-    unit: 'per 20 L', images: ['/products/paint_bucket.png'], category: 'Paint & Finishes', origin_city: 'Mumbai'
-  }
-];
 
 const categories = ['All', 'Cement', 'Steel & TMT', 'Bricks & Blocks', 'Sand & Aggregates', 'Paint & Finishes', 'Plumbing', 'Electricals', 'Wood & Plywood'];
 
 export default function ProductsScreen() {
   const router = useRouter();
-  const { category: rawCategory, search: rawSearch } = useLocalSearchParams<{ category?: string; search?: string }>();
-  const params = { category: rawCategory, search: rawSearch };
+  const params = useLocalSearchParams<{ category?: string; search?: string; t?: string }>();
   const { addToCart } = useCart();
 
-  const [products, setProducts] = useState(mockProducts);
-  const [loading, setLoading] = useState(false);
+  const [products, setProducts] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
   const insets = useSafeAreaInsets();
 
   // Delivery Location State
-  const [pincode, setPincode] = useState('110001');
-  const [city, setCity] = useState('Delhi');
+  const [pincode, setPincode] = useState('580020');
+  const [city, setCity] = useState('Hubballi');
   
   // Modal state for pincode
   const [modalVisible, setModalVisible] = useState(false);
@@ -100,44 +68,33 @@ export default function ProductsScreen() {
 
   // Parse deep-link incoming parameters
   useEffect(() => {
-    if (params.category) {
-      setSelectedCategory(params.category.toString());
-    }
-    if (params.search) {
-      setSearchQuery(params.search.toString());
-    }
-  }, [params.category, params.search]);
+    if (params.category === undefined && params.search === undefined) return;
+    setSelectedCategory(params.category || 'All');
+    setSearchQuery(params.search || '');
+  }, [params.category, params.search, params.t]);
 
-  useEffect(() => {
-    async function loadProducts() {
-      setLoading(true);
+  // Reload each time the tab opens, so new dealer products and prices show.
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    (async () => {
       try {
-        const { data, error } = await supabase
-          .from('products')
-          .select('*');
-
-        if (data && data.length > 0) {
-          setProducts(data);
-        }
+        const { data, error } = await supabase.from('products').select('*').order('created_at', { ascending: false });
+        if (error) throw error;
+        if (active) { setProducts(data || []); setFailed(false); }
       } catch (err) {
-        console.log("Supabase load products failed, using mock:", err);
+        console.log('Could not load products:', err);
+        if (active) setFailed(true);
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
-    }
-    loadProducts();
-  }, []);
-
-  const getImageUri = (imagePath: any) => {
-    if (!imagePath) return 'https://via.placeholder.com/150';
-    if (imagePath.startsWith('http')) return imagePath;
-    return `https://gobuildbazaar.com${imagePath}`;
-  };
+    })();
+    return () => { active = false; };
+  }, []));
 
   const filteredProducts = products.filter((prod: any) => {
     const matchesCategory = selectedCategory === 'All' || prod.category === selectedCategory;
     const matchesSearch = prod.title.toLowerCase().includes(searchQuery.toLowerCase()) || 
-                          prod.brand.toLowerCase().includes(searchQuery.toLowerCase());
+                          (prod.brand || '').toLowerCase().includes(searchQuery.toLowerCase());
     return matchesCategory && matchesSearch;
   });
 
@@ -154,7 +111,7 @@ export default function ProductsScreen() {
           <View style={styles.modalView}>
             <Text style={styles.modalTitle}>Enter Delivery Pincode</Text>
             <Text style={styles.modalDesc}>
-              Enter your 6-digit postal code to check supplier availability in your area.
+              Enter the 6-digit pincode of your site.
             </Text>
             
             <TextInput
@@ -163,7 +120,7 @@ export default function ProductsScreen() {
               maxLength={6}
               value={tempPin}
               onChangeText={setTempPin}
-              placeholder="e.g. 110001"
+              placeholder="e.g. 580020"
               placeholderTextColor="#94a3b8"
             />
             
@@ -275,12 +232,12 @@ export default function ProductsScreen() {
       {loading ? (
         <View style={styles.loadingBox}>
           <ActivityIndicator color="#ea580c" size="large" />
-          <Text style={styles.loadingText}>Fetching database materials...</Text>
+          <Text style={styles.loadingText}>Loading products...</Text>
         </View>
       ) : filteredProducts.length === 0 ? (
         <View style={styles.emptyBox}>
           <Package color="#94a3b8" size={48} />
-          <Text style={styles.emptyText}>No materials match your query.</Text>
+          <Text style={styles.emptyText}>{failed ? 'Could not load products. Please check your internet.' : 'No products found. Try another word or category.'}</Text>
         </View>
       ) : (
         <FlatList
@@ -312,48 +269,23 @@ export default function ProductsScreen() {
                       styles.shippingText,
                       { color: item.origin_city && item.origin_city !== 'National' ? '#f97316' : '#64748b' }
                     ]}>
-                      {item.origin_city && item.origin_city !== 'National' ? `SHIPS FROM ${item.origin_city.toUpperCase()}` : 'SHIPS NATIONWIDE'}
+                      {item.origin_city && item.origin_city !== 'National' ? `FROM ${item.origin_city.toUpperCase()}` : 'HUBBALLI-DHARWAD'}
                     </Text>
                   </View>
                 </View>
-                {item.tag ? (
-                  <View style={[
-                    styles.tagBadge,
-                    { backgroundColor: item.tag === 'Best Seller' ? '#fff7ed' : '#f0fdf4' }
-                  ]}>
-                    <Text style={[
-                      styles.tagText,
-                      { color: item.tag === 'Best Seller' ? '#ea580c' : '#16a34a' }
-                    ]}>{item.tag}</Text>
-                  </View>
-                ) : <View />}
               </View>
 
               {/* Image Container */}
               <View style={styles.imageContainer}>
-                <Image
-                  source={{ uri: getImageUri(item.images?.[0]) }}
-                  style={styles.itemImage}
-                  resizeMode="contain"
-                />
+                <ProductImage path={item.images?.[0]} style={styles.itemImage} />
               </View>
               
               <Text style={styles.itemTitle} numberOfLines={2}>{item.title}</Text>
               
-              <View style={styles.ratingRow}>
-                <Star color="#eab308" fill="#eab308" size={12} style={{ marginRight: 4 }} />
-                <Text style={styles.ratingText}>
-                  <Text style={{fontWeight: '800', color: '#0f172a'}}>{item.rating || 0}</Text> ({item.reviews || 0} reviews)
-                </Text>
-              </View>
-
               <View style={styles.cardFooter}>
                 <View style={styles.priceContainer}>
                   <View style={styles.priceRowInner}>
                     <Text style={styles.itemPrice}>₹{item.priceCurrent?.toLocaleString('en-IN') || 0}</Text>
-                    {item.priceOld && (
-                      <Text style={styles.itemPriceOld}>₹{item.priceOld.toLocaleString('en-IN')}</Text>
-                    )}
                   </View>
                   <Text style={styles.itemUnit}>{item.unit}</Text>
                 </View>

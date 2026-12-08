@@ -50,14 +50,14 @@ export default function CheckoutPage() {
         gstin: '',
         businessName: '',
         deliveryDate: '',
-        deliverySlot: 'Morning (8AM-12PM)',
+        deliverySlot: 'Morning (8AM - 12PM)',
         paymentMethod: 'Cash on Delivery'
     });
 
     // Auth Interceptor
     useEffect(() => {
         if (!authLoading && !user) {
-            router.push('/login?redirect=/checkout');
+            router.push('/auth?next=/checkout');
         }
     }, [user, authLoading, router]);
 
@@ -88,6 +88,12 @@ export default function CheckoutPage() {
 
     const handlePlaceOrder = async (e) => {
         e.preventDefault();
+        // Steps 1 and 2 are off the page by now, so the browser no longer checks them. Check what the dealer needs to deliver.
+        const missing = !formData.customerName.trim() ? 'contact person name'
+            : !/^[6-9]\d{9}$/.test(formData.phone.replace(/\D/g, '').slice(-10)) ? 'valid 10-digit mobile number'
+            : !formData.shippingAddress.trim() ? 'site address'
+            : !/^\d{6}$/.test(formData.pincode.trim()) ? '6-digit pincode' : '';
+        if (missing) { alert(`Please enter the ${missing}.`); setStep(1); return; }
         const gErr = gstinError(formData.gstin);
         if (gErr) { alert(gErr + ' Leave it empty if you do not have one.'); return; }
         setLoading(true);
@@ -106,7 +112,7 @@ export default function CheckoutPage() {
             router.push(`/order-success/${data.orderId}${others.length ? `?more=${others.join(',')}` : ''}`);
         } catch (err) {
             console.error('Order Submission Failed:', err);
-            alert(`Failed to place order. Error: ${err.message}`);
+            alert(`Order not placed. ${err.message}`);
         } finally {
             setLoading(false);
         }
@@ -128,8 +134,8 @@ export default function CheckoutPage() {
                     <div style={{width: '80px', height: '80px', backgroundColor: '#f1f5f9', borderRadius: '24px', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1.5rem'}}>
                         <ShoppingBag style={{width: '40px', height: '40px', color: '#cbd5e1'}} />
                     </div>
-                    <h1 style={{fontSize: '1.5rem', fontWeight: 900, marginBottom: '1rem', color: '#0f172a'}}>Your procurement basket is empty</h1>
-                    <p style={{color: '#64748b', marginBottom: '2rem'}}>Add materials to your project sites before checking out.</p>
+                    <h1 style={{fontSize: '1.5rem', fontWeight: 900, marginBottom: '1rem', color: '#0f172a'}}>Your cart is empty</h1>
+                    <p style={{color: '#64748b', marginBottom: '2rem'}}>Add materials first, then come back to order.</p>
                     <Link href="/products" style={{backgroundColor: '#f97316', color: '#fff', padding: '1rem', borderRadius: '1rem', display: 'block', textAlign: 'center', fontWeight: 700, textDecoration: 'none'}}>
                         Browse Materials
                     </Link>
@@ -173,9 +179,9 @@ export default function CheckoutPage() {
                         {/* Step Indicator */}
                         <div style={{display: 'flex', gap: '0.5rem', marginBottom: '2rem', borderBottom: '2px solid #f1f5f9', paddingBottom: '1rem', overflowX: 'auto', WebkitOverflowScrolling: 'touch', scrollbarWidth: 'none'}}>
                             {[
-                                { id: 1, label: 'Project Info', icon: Briefcase },
-                                { id: 2, label: 'Tax & Billing', icon: CreditCard },
-                                { id: 3, label: 'Site Logistics', icon: Truck }
+                                { id: 1, label: 'Site', icon: Briefcase },
+                                { id: 2, label: 'Bill', icon: CreditCard },
+                                { id: 3, label: 'Delivery', icon: Truck }
                             ].map((s) => (
                                 <div key={s.id} style={{display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.5rem 1rem', borderRadius: '1rem', border: '2px solid transparent', backgroundColor: step === s.id ? '#0f172a' : '#fff', borderColor: step === s.id ? '#0f172a' : '#f1f5f9', color: step === s.id ? '#fff' : '#64748b', fontWeight: 900, fontSize: 'clamp(0.65rem, 2.5vw, 0.75rem)', textTransform: 'uppercase', letterSpacing: '0.05em', cursor: 'pointer', transition: '0.2s', flexShrink: 0}} onClick={() => setStep(s.id)}>
                                     <s.icon style={{width: 14, height: 14}} />
@@ -189,16 +195,16 @@ export default function CheckoutPage() {
                             {/* STEP 1: SITE INFO */}
                             {step === 1 && (
                                 <div style={{animation: 'fade-in 0.3s ease-out'}}>
-                                    <h2 style={{fontSize: 'clamp(1.75rem, 6vw, 2.5rem)', fontWeight: 900, marginBottom: '2rem', color: '#0f172a', letterSpacing: '-0.02em'}}>Where are we building?</h2>
+                                    <h2 style={{fontSize: 'clamp(1.75rem, 6vw, 2.5rem)', fontWeight: 900, marginBottom: '2rem', color: '#0f172a', letterSpacing: '-0.02em'}}>Where should we deliver?</h2>
                                     
                                     <div style={{display: 'flex', flexDirection: 'column', gap: '1.25rem', marginBottom: '2rem'}}>
                                         <div style={{display: 'flex', flexDirection: 'column', gap: '0.5rem'}}>
                                             <label style={{fontSize: '0.7rem', fontWeight: 900, textTransform: 'uppercase', color: '#94a3b8', letterSpacing: '0.1em'}}>Project / Site Name</label>
-                                            <input required name="projectName" value={formData.projectName} onChange={handleChange} style={{width: '100%', padding: '1rem 1.25rem', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '1rem', fontSize: '1rem', fontWeight: 700, outline: 'none', boxSizing: 'border-box'}} placeholder="e.g. Parkview Phase II" />
+                                            <input required name="projectName" value={formData.projectName} onChange={handleChange} style={{width: '100%', padding: '1rem 1.25rem', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '1rem', fontSize: '1rem', fontWeight: 700, outline: 'none', boxSizing: 'border-box'}} placeholder="e.g. My house, Vidyanagar" />
                                         </div>
                                         <div style={{display: 'flex', flexDirection: 'column', gap: '0.5rem'}}>
                                             <label style={{fontSize: '0.7rem', fontWeight: 900, textTransform: 'uppercase', color: '#94a3b8', letterSpacing: '0.1em'}}>Site Contact Person</label>
-                                            <input required name="customerName" value={formData.customerName} onChange={handleChange} style={{width: '100%', padding: '1rem 1.25rem', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '1rem', fontSize: '1rem', fontWeight: 700, outline: 'none', boxSizing: 'border-box'}} placeholder="Full name of manager" />
+                                            <input required name="customerName" value={formData.customerName} onChange={handleChange} style={{width: '100%', padding: '1rem 1.25rem', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '1rem', fontSize: '1rem', fontWeight: 700, outline: 'none', boxSizing: 'border-box'}} placeholder="Full name" />
                                         </div>
                                         <div style={{display: 'flex', flexDirection: 'column', gap: '0.5rem'}}>
                                             <label style={{fontSize: '0.7rem', fontWeight: 900, textTransform: 'uppercase', color: '#94a3b8', letterSpacing: '0.1em'}}>Email (auto-filled from your account)</label>
@@ -210,7 +216,7 @@ export default function CheckoutPage() {
                                         </div>
                                         <div style={{display: 'flex', flexDirection: 'column', gap: '0.5rem'}}>
                                             <label style={{fontSize: '0.7rem', fontWeight: 900, textTransform: 'uppercase', color: '#94a3b8', letterSpacing: '0.1em'}}>Full Site Address</label>
-                                            <textarea required name="shippingAddress" value={formData.shippingAddress} onChange={handleChange} rows={3} style={{width: '100%', padding: '1rem 1.25rem', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '1rem', fontSize: '1rem', fontWeight: 700, outline: 'none', boxSizing: 'border-box', resize: 'vertical'}} placeholder="Plot No, Landmark, Sector, etc." />
+                                            <textarea required name="shippingAddress" value={formData.shippingAddress} onChange={handleChange} rows={3} style={{width: '100%', padding: '1rem 1.25rem', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '1rem', fontSize: '1rem', fontWeight: 700, outline: 'none', boxSizing: 'border-box', resize: 'vertical'}} placeholder="House or plot number, area, landmark" />
                                         </div>
                                         <div style={{display: 'flex', flexDirection: 'column', gap: '0.5rem'}}>
                                             <label style={{fontSize: '0.7rem', fontWeight: 900, textTransform: 'uppercase', color: '#94a3b8', letterSpacing: '0.1em'}}>Delivery Pincode <span style={{color: '#ef4444'}}>*</span></label>
@@ -226,15 +232,15 @@ export default function CheckoutPage() {
                             {/* STEP 2: TAX & BILLING */}
                             {step === 2 && (
                                 <div style={{animation: 'fade-in 0.3s ease-out'}}>
-                                    <h2 style={{fontSize: 'clamp(1.75rem, 6vw, 2.5rem)', fontWeight: 900, marginBottom: '2rem', color: '#0f172a', letterSpacing: '-0.02em'}}>Billing Intelligence</h2>
+                                    <h2 style={{fontSize: 'clamp(1.75rem, 6vw, 2.5rem)', fontWeight: 900, marginBottom: '2rem', color: '#0f172a', letterSpacing: '-0.02em'}}>Bill Details</h2>
                                     
                                     <div style={{display: 'flex', flexDirection: 'column', gap: '1.25rem', marginBottom: '2rem'}}>
                                         <div style={{display: 'flex', flexDirection: 'column', gap: '0.5rem'}}>
-                                            <label style={{fontSize: '0.7rem', fontWeight: 900, textTransform: 'uppercase', color: '#94a3b8', letterSpacing: '0.1em'}}>Business / GSTIN (Optional)</label>
+                                            <label style={{fontSize: '0.7rem', fontWeight: 900, textTransform: 'uppercase', color: '#94a3b8', letterSpacing: '0.1em'}}>GST Number (optional)</label>
                                             <input name="gstin" value={formData.gstin} onChange={handleChange} style={{width: '100%', padding: '1rem 1.25rem', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '1rem', fontSize: '1rem', fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.1em', fontFamily: 'monospace', outline: 'none', boxSizing: 'border-box'}} placeholder="22AAAAA0000A1Z5" />
                                         </div>
                                         <div style={{display: 'flex', flexDirection: 'column', gap: '0.5rem'}}>
-                                            <label style={{fontSize: '0.7rem', fontWeight: 900, textTransform: 'uppercase', color: '#94a3b8', letterSpacing: '0.1em'}}>Registered Business Name</label>
+                                            <label style={{fontSize: '0.7rem', fontWeight: 900, textTransform: 'uppercase', color: '#94a3b8', letterSpacing: '0.1em'}}>Business Name (optional)</label>
                                             <input name="businessName" value={formData.businessName} onChange={handleChange} style={{width: '100%', padding: '1rem 1.25rem', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '1rem', fontSize: '1rem', fontWeight: 700, outline: 'none', boxSizing: 'border-box'}} placeholder="e.g. Skyline Ltd." />
                                         </div>
                                     </div>
@@ -252,18 +258,18 @@ export default function CheckoutPage() {
                             {/* STEP 3: LOGISTICS & PAYMENT */}
                             {step === 3 && (
                                 <div style={{animation: 'fade-in 0.3s ease-out'}}>
-                                    <h2 style={{fontSize: 'clamp(1.75rem, 6vw, 2.5rem)', fontWeight: 900, marginBottom: '2.5rem', color: '#0f172a', letterSpacing: '-0.02em'}}>Site Logistics & Payment</h2>
+                                    <h2 style={{fontSize: 'clamp(1.75rem, 6vw, 2.5rem)', fontWeight: 900, marginBottom: '2.5rem', color: '#0f172a', letterSpacing: '-0.02em'}}>Delivery and Payment</h2>
                                     
                                     <div style={{display: 'flex', gap: '1.5rem', marginBottom: '2.5rem', flexWrap: 'wrap'}}>
                                         <div style={{flex: '1 1 calc(50% - 0.75rem)', minWidth: '200px', display: 'flex', flexDirection: 'column', gap: '0.5rem'}}>
                                             <label style={{fontSize: '0.7rem', fontWeight: 900, textTransform: 'uppercase', color: '#94a3b8', letterSpacing: '0.1em'}}>Preferred Delivery Date</label>
                                             <div style={{position: 'relative'}}>
                                                 <Calendar style={{position: 'absolute', left: '1.5rem', top: '50%', transform: 'translateY(-50%)', width: 20, height: 20, color: '#94a3b8'}} />
-                                                <input required type="date" name="deliveryDate" min={new Date().toISOString().split('T')[0]} value={formData.deliveryDate} onChange={handleChange} style={{width: '100%', padding: '1.25rem 1.5rem 1.25rem 3.5rem', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '1rem', fontSize: '1rem', fontWeight: 700, outline: 'none', boxSizing: 'border-box'}} />
+                                                <input required type="date" name="deliveryDate" min={new Date().toLocaleDateString('en-CA')} value={formData.deliveryDate} onChange={handleChange} style={{width: '100%', padding: '1.25rem 1.5rem 1.25rem 3.5rem', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '1rem', fontSize: '1rem', fontWeight: 700, outline: 'none', boxSizing: 'border-box'}} />
                                             </div>
                                         </div>
                                         <div style={{flex: '1 1 calc(50% - 0.75rem)', minWidth: '200px', display: 'flex', flexDirection: 'column', gap: '0.5rem'}}>
-                                            <label style={{fontSize: '0.7rem', fontWeight: 900, textTransform: 'uppercase', color: '#94a3b8', letterSpacing: '0.1em'}}>Unloading Slot</label>
+                                            <label style={{fontSize: '0.7rem', fontWeight: 900, textTransform: 'uppercase', color: '#94a3b8', letterSpacing: '0.1em'}}>Delivery Time</label>
                                             <select name="deliverySlot" value={formData.deliverySlot} onChange={handleChange} style={{width: '100%', padding: '1.25rem 1.5rem', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '1rem', fontSize: '1rem', fontWeight: 700, outline: 'none', appearance: 'none', boxSizing: 'border-box'}}>
                                                 <option>Morning (8AM - 12PM)</option>
                                                 <option>Afternoon (12PM - 4PM)</option>
@@ -321,13 +327,13 @@ export default function CheckoutPage() {
 
                                         <div style={{display: 'flex', gap: '1rem', flexWrap: 'wrap'}}>
                                             <button type="button" onClick={() => setStep(2)} style={{flex: '1 1 30%', padding: '1.25rem', backgroundColor: 'transparent', color: '#94a3b8', border: '2px solid rgba(255,255,255,0.1)', borderRadius: '1rem', fontWeight: 900, fontSize: '1rem', cursor: 'pointer', transition: '0.2s'}}>
-                                                CHANGE BILLING
+                                                BACK
                                             </button>
                                             <button 
                                                 disabled={loading}
                                                 style={{flex: '2 1 60%', padding: '1.25rem', backgroundColor: loading ? '#334155' : '#f97316', color: '#fff', border: 'none', borderRadius: '1rem', fontWeight: 900, fontSize: '1.1rem', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.75rem', transition: '0.2s', boxShadow: loading ? 'none' : '0 10px 20px -5px rgba(249, 115, 22, 0.4)'}}
                                             >
-                                                {loading ? 'SYNCHRONIZING...' : 'FINALIZE PROCUREMENT'}
+                                                {loading ? 'PLACING ORDER...' : 'PLACE ORDER'}
                                                 {!loading && <ArrowRight style={{width: 20, height: 20}} />}
                                             </button>
                                         </div>

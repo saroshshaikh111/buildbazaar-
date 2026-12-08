@@ -20,6 +20,8 @@ function deliveryDays() {
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
+const SLOTS = ['Morning (8AM - 12PM)', 'Afternoon (12PM - 4PM)', 'Evening (4PM - 9PM)'];
+
 export default function CheckoutPage() {
   const router = useRouter();
   const { cart, totalPrice, clearCart, totalItems } = useCart();
@@ -38,7 +40,7 @@ export default function CheckoutPage() {
   const [gstin, setGstin] = useState('');
   const [businessName, setBusinessName] = useState('');
   const [deliveryDate, setDeliveryDate] = useState('');
-  const [deliverySlot, setDeliverySlot] = useState('Morning (8AM-12PM)');
+  const [deliverySlot, setDeliverySlot] = useState(SLOTS[0]);
   const [paymentMethod, setPaymentMethod] = useState<'Cash on Delivery' | 'UPI on Delivery'>('Cash on Delivery');
 
   // Auto-fill user email
@@ -52,6 +54,17 @@ export default function CheckoutPage() {
   const handlePlaceOrder = async () => {
     if (!projectName || !customerName || !email || !phone || !shippingAddress || !pincode || !deliveryDate) {
       Alert.alert('Something is missing', 'Please fill all the boxes marked * and choose a delivery date.');
+      return;
+    }
+
+    if (!/^[6-9]\d{9}$/.test(phone.replace(/\D/g, '').slice(-10))) {
+      setStep(1);
+      Alert.alert('Check the phone number', 'Please enter a 10-digit mobile number. The dealer will call you on it.');
+      return;
+    }
+    if (!/^\d{6}$/.test(pincode.trim())) {
+      setStep(1);
+      Alert.alert('Check the pincode', 'Please enter a 6-digit pincode.');
       return;
     }
 
@@ -150,7 +163,7 @@ export default function CheckoutPage() {
               style={styles.input}
               value={projectName}
               onChangeText={setProjectName}
-              placeholder="e.g. Parkview Phase II"
+              placeholder="e.g. My house, Vidyanagar"
               placeholderTextColor="#94a3b8"
             />
           </View>
@@ -197,7 +210,7 @@ export default function CheckoutPage() {
               style={[styles.input, { height: 80, paddingVertical: 10 }]}
               value={shippingAddress}
               onChangeText={setShippingAddress}
-              placeholder="Plot No, Landmark, Sector, etc."
+              placeholder="House or plot number, area, landmark"
               placeholderTextColor="#94a3b8"
               multiline
               numberOfLines={3}
@@ -289,13 +302,14 @@ export default function CheckoutPage() {
 
           <View style={styles.inputGroup}>
             <Text style={styles.label}>Delivery Time *</Text>
-            <TextInput
-              style={styles.input}
-              value={deliverySlot}
-              onChangeText={setDeliverySlot}
-              placeholder="Morning (8AM-12PM)"
-              placeholderTextColor="#94a3b8"
-            />
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+              {SLOTS.map((slot) => (
+                <TouchableOpacity key={slot} style={[styles.dateBtn, deliverySlot === slot && styles.paymentMethodBtnActive]} onPress={() => setDeliverySlot(slot)}>
+                  <Text style={[styles.paymentMethodText, deliverySlot === slot && styles.paymentMethodTextActive]}>{slot.split(' (')[0]}</Text>
+                  <Text style={[styles.dateBtnDay, deliverySlot === slot && styles.paymentMethodTextActive]}>{slot.split('(')[1].replace(')', '')}</Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
           </View>
 
           {/* Payment Method Selector */}

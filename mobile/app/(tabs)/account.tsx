@@ -1,10 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { StyleSheet, Text, View, ScrollView, TouchableOpacity, FlatList, ActivityIndicator, Alert, Linking } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../lib/supabase';
 import { useCart } from '../../context/CartContext';
-import { updateOrderStatus, deleteAccount, PRIVACY_URL } from '../../lib/api';
+import { updateOrderStatus, deleteAccount, PRIVACY_URL, HELP_URL } from '../../lib/api';
 import { User, ClipboardList, LogOut, CheckCircle, Clock, Building2, MessageSquare, Star, Trash2, ShieldCheck } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -17,7 +17,8 @@ export default function AccountScreen() {
   const { clearCart } = useCart();
   const [deleting, setDeleting] = useState(false);
 
-  useEffect(() => {
+  // Reload each time the tab opens, so a new order or status shows.
+  useFocusEffect(useCallback(() => {
     async function fetchOrders() {
       if (!user) return;
       setLoadingOrders(true);
@@ -39,7 +40,7 @@ export default function AccountScreen() {
     }
 
     fetchOrders();
-  }, [user]);
+  }, [user]));
 
   const handleUpdateStatus = async (orderId: string, newStatus: string) => {
     Alert.alert(
@@ -170,7 +171,7 @@ export default function AccountScreen() {
               <Text style={styles.historyTitle}>My Orders</Text>
             </View>
 
-            {loadingOrders ? (
+            {loadingOrders && orders.length === 0 ? (
               <ActivityIndicator color="#ea580c" size="large" style={{ marginVertical: 20 }} />
             ) : orders.length === 0 ? (
               <View style={styles.emptyHistory}>
@@ -200,11 +201,11 @@ export default function AccountScreen() {
                     <View style={[
                       styles.statusBadge,
                       order.status === 'Delivered' ? styles.statusBadgeDelivered : 
-                      order.status === 'Disputed' ? styles.statusBadgeDisputed : styles.statusBadgeProcessing
+                      ['Disputed', 'Cancelled'].includes(order.status) ? styles.statusBadgeDisputed : styles.statusBadgeProcessing
                     ]}>
                       {order.status === 'Delivered' ? (
                         <CheckCircle color="#16a34a" size={12} />
-                      ) : order.status === 'Disputed' ? (
+                      ) : ['Disputed', 'Cancelled'].includes(order.status) ? (
                         <CheckCircle color="#ef4444" size={12} />
                       ) : (
                         <Clock color="#ea580c" size={12} />
@@ -212,7 +213,7 @@ export default function AccountScreen() {
                       <Text style={[
                         styles.statusBadgeText,
                         order.status === 'Delivered' ? styles.statusBadgeTextDelivered : 
-                        order.status === 'Disputed' ? styles.statusBadgeTextDisputed : styles.statusBadgeTextProcessing
+                        ['Disputed', 'Cancelled'].includes(order.status) ? styles.statusBadgeTextDisputed : styles.statusBadgeTextProcessing
                       ]}>
                         {order.status}
                       </Text>
@@ -228,6 +229,8 @@ export default function AccountScreen() {
                     ))}
                   </View>
 
+                  {order.status === 'Cancelled' && <Text style={styles.orderItemRow}>This order is cancelled. You do not need to pay.</Text>}
+                  {order.status === 'Disputed' && <Text style={styles.orderItemRow}>Problem reported. Our team will call you.</Text>}
                   {order.status === 'Dispatched' && (
                     <View style={styles.escrowActionsRow}>
                       <TouchableOpacity 
@@ -261,6 +264,10 @@ export default function AccountScreen() {
       )}
 
         <View style={styles.legalBox}>
+          <TouchableOpacity style={styles.legalRow} onPress={() => Linking.openURL(HELP_URL).catch(() => {})}>
+            <MessageSquare color="#475569" size={20} />
+            <Text style={styles.legalText}>Help and contact</Text>
+          </TouchableOpacity>
           <TouchableOpacity style={styles.legalRow} onPress={() => Linking.openURL(PRIVACY_URL).catch(() => {})}>
             <ShieldCheck color="#475569" size={20} />
             <Text style={styles.legalText}>Privacy Policy</Text>

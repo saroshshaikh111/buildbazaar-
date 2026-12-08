@@ -33,7 +33,7 @@ export default function TabLayout() {
           backgroundColor: '#ffffff',
           borderTopWidth: 1,
           borderTopColor: '#f1f5f9',
-          height: 60 + insets.bottom,
+          height: 70 + insets.bottom,
           paddingBottom: 8 + insets.bottom,
           paddingTop: 8,
         },

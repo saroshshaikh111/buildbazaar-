@@ -1,41 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import { StyleSheet, Text, View, ScrollView, Image, TouchableOpacity, ActivityIndicator } from 'react-native';
+import { StyleSheet, Text, View, ScrollView, TextInput, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { supabase } from '../../lib/supabase';
 import { useCart } from '../../context/CartContext';
-import { ChevronLeft, Star, ShieldCheck, ShoppingCart, Plus, Minus, FileText } from 'lucide-react-native';
+import { ChevronLeft, ShieldCheck, ShoppingCart, Plus, Minus, FileText } from 'lucide-react-native';
+import ProductImage from '../../components/ProductImage';
 import MaterialCalculator from '../../components/MaterialCalculator';
 
-const mockProducts = [
-  {
-    id: 'p1', title: 'UltraTech Cement OPC 53', brand: 'UltraTech', verified: true,
-    tag: 'Best Seller', rating: 4.8, reviews: 2340, priceCurrent: 450, priceOld: 480,
-    unit: 'per bag (50kg)', images: ['/products/cement.png'], category: 'Cement',
-    description: 'Premium quality Ordinary Portland Cement (OPC) of 53 Grade. Ideal for high-strength concrete applications in residential and commercial buildings. Manufactured using high-quality raw materials for superior durability.',
-    product_specs: { grade: "53 Grade", type: "OPC", setting_time_initial: "30 mins", compressive_strength_28d: "53 MPa", standard: "IS 12269" }
-  },
-  {
-    id: 'p2', title: 'Tata Tiscon TMT Bars 12mm', brand: 'Tata Steel', verified: true,
-    tag: 'Top Rated', rating: 4.9, reviews: 1120, priceCurrent: 65500, priceOld: 68000,
-    unit: 'per tonne', images: ['/products/tmt_bars.png'], category: 'Steel & TMT',
-    description: 'High-ductility TMT rebars with superior earthquake resistance and bonding strength. Produced using Virgin Steel through the primary route for maximum purity.',
-    product_specs: { grade: "Fe 550D", diameter: "12mm", length: "12m", standard: "IS 1786" }
-  },
-  {
-    id: 'p3', title: 'First Class Red Bricks', brand: 'Local Supplier', verified: true,
-    tag: 'Bulk Deal', rating: 4.3, reviews: 870, priceCurrent: 8, priceOld: 10,
-    unit: 'per piece', images: ['/products/red_bricks.png'], category: 'Bricks & Blocks',
-    description: 'Naturally burnt red clay bricks. High thermal insulation and durability for traditional masonry. Traditional frog-indent for better mortar bonding.',
-    product_specs: { compressive_strength: "10.0 N/mm2", water_absorption: "< 15%", size: "9 x 4.5 x 3 inch", type: "First Class" }
-  },
-  {
-    id: 'p4', title: 'Finolex CPVC Pipes 1"', brand: 'Finolex', verified: true,
-    tag: '', rating: 4.5, reviews: 560, priceCurrent: 245, priceOld: 280,
-    unit: 'per 3m length', images: ['/products/cpvc_pipes.png'], category: 'Plumbing',
-    description: 'High-quality CPVC pipes for hot and cold water distribution. Lead-free and non-toxic. ASTM D2846 compliant for plumbing systems.',
-    product_specs: { material: "CPVC", diameter: "1 inch", standard: "ASTM D2846", temp_rating: "Up to 93°C" }
-  }
-];
+const CALCULATOR_CATEGORIES = ['Cement', 'Bricks & Blocks', 'Paint & Finishes'];
 
 export default function ProductDetailPage() {
   const router = useRouter();
@@ -44,7 +16,9 @@ export default function ProductDetailPage() {
   
   const [product, setProduct] = useState<any>(null);
   const [loading, setLoading] = useState(true);
-  const [quantity, setQuantity] = useState(1);
+  const [qtyText, setQtyText] = useState('1');
+  const quantity = Math.max(1, parseInt(qtyText, 10) || 1);
+  const setQuantity = (n: number) => setQtyText(String(n));
 
   useEffect(() => {
     async function fetchProduct() {
@@ -56,17 +30,10 @@ export default function ProductDetailPage() {
           .eq('id', id)
           .single();
 
-        if (data) {
-          setProduct(data);
-        } else {
-          // Fallback
-          const localMatch = mockProducts.find(p => p.id === id);
-          if (localMatch) setProduct(localMatch);
-        }
+        if (error) throw error;
+        setProduct(data);
       } catch (error: any) {
-        console.log('Error fetching product from Supabase:', error);
-        const localMatch = mockProducts.find(p => p.id === id);
-        if (localMatch) setProduct(localMatch);
+        console.log('Could not load product:', error);
       } finally {
         setLoading(false);
       }
@@ -77,16 +44,10 @@ export default function ProductDetailPage() {
     }
   }, [id]);
 
-  const getImageUri = (imagePath: any) => {
-    if (!imagePath) return 'https://via.placeholder.com/150';
-    if (imagePath.startsWith('http')) return imagePath;
-    return `https://gobuildbazaar.com${imagePath}`;
-  };
-
   const handleAddToCart = () => {
     if (product) {
       addToCart(product, quantity);
-      alert(`${quantity} ${product.unit} of ${product.title} added to cart!`);
+      alert(`${product.title} added to cart. Quantity: ${quantity}`);
     }
   };
 
@@ -101,7 +62,7 @@ export default function ProductDetailPage() {
   if (!product) {
     return (
       <View style={styles.center}>
-        <Text style={styles.errorText}>Material not found.</Text>
+        <Text style={styles.errorText}>This product is not available.</Text>
         <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
           <Text style={styles.backBtnText}>Go Back</Text>
         </TouchableOpacity>
@@ -110,7 +71,7 @@ export default function ProductDetailPage() {
   }
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.contentContainer}>
+    <ScrollView style={styles.container} contentContainerStyle={styles.contentContainer} keyboardShouldPersistTaps="handled">
       {/* Navigation Header */}
       <View style={styles.navHeader}>
         <TouchableOpacity onPress={() => router.back()} style={styles.navBackBtn}>
@@ -123,12 +84,7 @@ export default function ProductDetailPage() {
 
       {/* Image Stage */}
       <View style={styles.imageStage}>
-        <Image 
-          source={{ uri: getImageUri(product.images?.[0]) }} 
-          style={styles.mainImage}
-          resizeMode="contain"
-        />
-        {product.tag ? <View style={styles.tagBadge}><Text style={styles.tagBadgeText}>{product.tag}</Text></View> : null}
+        <ProductImage path={product.images?.[0]} style={styles.mainImage} />
       </View>
 
       {/* Brand & Verification Banner */}
@@ -137,7 +93,7 @@ export default function ProductDetailPage() {
         {product.verified && (
           <View style={styles.verifiedBadge}>
             <ShieldCheck color="#16a34a" size={14} />
-            <Text style={styles.verifiedBadgeText}>BIS CERTIFIED</Text>
+            <Text style={styles.verifiedBadgeText}>Verified dealer</Text>
           </View>
         )}
       </View>
@@ -145,22 +101,12 @@ export default function ProductDetailPage() {
       {/* Title */}
       <Text style={styles.titleText}>{product.title}</Text>
 
-      {/* Rating */}
-      <View style={styles.ratingRow}>
-        <Star color="#fbbf24" fill="#fbbf24" size={14} />
-        <Text style={styles.ratingVal}>{product.rating}</Text>
-        <Text style={styles.reviewsCount}>({product.reviews?.toLocaleString()} reports)</Text>
-      </View>
-
       {/* Price Box */}
       <View style={styles.priceContainer}>
         <View style={styles.priceValRow}>
-          <Text style={styles.priceText}>₹{product.priceCurrent.toLocaleString('en-IN')}</Text>
-          <Text style={styles.unitText}>/ {product.unit}</Text>
+          <Text style={styles.priceText}>₹{Number(product.priceCurrent || 0).toLocaleString('en-IN')}</Text>
+          <Text style={styles.unitText}>{product.unit}</Text>
         </View>
-        {product.priceOld && (
-          <Text style={styles.oldPriceText}>₹{product.priceOld.toLocaleString('en-IN')}</Text>
-        )}
       </View>
 
       {/* Quantity & Add Box */}
@@ -172,7 +118,15 @@ export default function ProductDetailPage() {
           >
             <Minus color="#0f172a" size={16} />
           </TouchableOpacity>
-          <Text style={styles.qtyText}>{quantity}</Text>
+          <TextInput
+            style={[styles.qtyText, { width: 76, paddingHorizontal: 4, textAlign: 'center' }]}
+            value={qtyText}
+            onChangeText={(t) => setQtyText(t.replace(/\D/g, ''))}
+            onBlur={() => setQuantity(quantity)}
+            keyboardType="number-pad"
+            maxLength={6}
+            accessibilityLabel="Quantity"
+          />
           <TouchableOpacity 
             style={styles.qtyBtn}
             onPress={() => setQuantity(quantity + 1)}
@@ -191,14 +145,15 @@ export default function ProductDetailPage() {
       <View style={styles.descriptionSection}>
         <View style={styles.sectionTitleRow}>
           <FileText color="#ea580c" size={18} />
-          <Text style={styles.sectionTitle}>Material Intelligence</Text>
+          <Text style={styles.sectionTitle}>About this product</Text>
         </View>
-        <Text style={styles.descriptionText}>{product.description}</Text>
+        <Text style={styles.descriptionText}>{product.description || 'Ask the dealer for more details.'}</Text>
       </View>
 
       {/* Technical Specs Tabular */}
+      {Object.keys(product.product_specs || {}).length > 0 && (
       <View style={styles.specsSection}>
-        <Text style={styles.specsHeader}>Technical Datasheet</Text>
+        <Text style={styles.specsHeader}>Details</Text>
         {Object.entries(product.product_specs || {}).map(([key, value]: [string, any], idx, arr) => (
           <View 
             key={idx} 
@@ -212,9 +167,10 @@ export default function ProductDetailPage() {
           </View>
         ))}
       </View>
+      )}
 
       {/* Material Calculator */}
-      <MaterialCalculator category={product.category} unit={product.unit} />
+      {CALCULATOR_CATEGORIES.includes(product.category) && <MaterialCalculator category={product.category} />}
     </ScrollView>
   );
 }

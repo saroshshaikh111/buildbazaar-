@@ -113,11 +113,12 @@ export default function AuthPage() {
                 if (error) throw error;
                 goNext();
             } else {
-                const { error } = await supabase.auth.signUp({
+                const { data, error } = await supabase.auth.signUp({
                     email: email.trim(),
                     password: password
                 });
                 if (error) throw error;
+                if (data?.session) { goNext(); return; }
                 alert('Account created. You can sign in now.');
                 setIsLogin(true);
             }
@@ -150,7 +151,7 @@ export default function AuthPage() {
                     
                     <div style={{textAlign: 'center', marginBottom: '2rem'}}>
                         <h1 style={{fontSize: '2rem', color: 'var(--slate-900)', marginBottom: '0.5rem'}}>{isLogin ? 'Welcome back' : 'Create an account'}</h1>
-                        <p style={{color: 'var(--slate-500)'}}>{isLogin ? 'Enter your details to access your dashboard.' : 'Order building materials from Hubballi-Dharwad dealers.'}</p>
+                        <p style={{color: 'var(--slate-500)'}}>{isLogin ? 'Sign in to order and see your orders.' : 'Order building materials from Hubballi-Dharwad dealers.'}</p>
                     </div>
 
                     <form onSubmit={handleCredAuth} style={{display: 'flex', flexDirection: 'column', gap: '1.25rem'}}>

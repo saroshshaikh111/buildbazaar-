@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { StyleSheet, Text, View, TextInput, TouchableOpacity } from 'react-native';
 import { Calculator, Info, RefreshCw } from 'lucide-react-native';
 
-export default function MaterialCalculator({ category, unit }) {
+export default function MaterialCalculator({ category }) {
   const [length, setLength] = useState('');
   const [width, setWidth] = useState('');
   const [thickness, setThickness] = useState('');
@@ -13,8 +13,8 @@ export default function MaterialCalculator({ category, unit }) {
     const w = parseFloat(width);
     const t = parseFloat(thickness) || 0;
 
-    if (!l || !w) {
-      alert('Please enter length and width.');
+    if (!l || !w || (category === 'Cement' && !t)) {
+      alert('Please fill all the boxes.');
       return;
     }
 
@@ -23,7 +23,7 @@ export default function MaterialCalculator({ category, unit }) {
 
     if (category === 'Cement') {
       const volumeCuFt = (l * w * (t / 12));
-      total = Math.ceil(volumeCuFt * 0.88);
+      total = Math.ceil(volumeCuFt * 0.18);
       explanation = `Based on a standard 1:2:4 concrete mix for a ${t}" thick slab.`;
     } else if (category === 'Bricks & Blocks') {
       const area = l * w;
@@ -69,7 +69,7 @@ export default function MaterialCalculator({ category, unit }) {
         </View>
         
         <View style={styles.inputGroup}>
-          <Text style={styles.label}>Width (ft)</Text>
+          <Text style={styles.label}>{category === 'Cement' ? 'Width (ft)' : 'Height (ft)'}</Text>
           <TextInput
             style={styles.input}
             keyboardType="numeric"
@@ -101,9 +101,9 @@ export default function MaterialCalculator({ category, unit }) {
         <View style={styles.resultBox}>
           <View style={styles.resultHeader}>
             <View>
-              <Text style={styles.recLabel}>Recommended Order</Text>
+              <Text style={styles.recLabel}>You need about</Text>
               <Text style={styles.resultValue}>
-                {result.total} <Text style={styles.resultUnit}>{unit.split(' ')[1] || 'Units'}</Text>
+                {result.total} <Text style={styles.resultUnit}>{category === 'Cement' ? 'bags (50 kg)' : category === 'Bricks & Blocks' ? 'bricks' : 'litres'}</Text>
               </Text>
             </View>
             <TouchableOpacity onPress={reset} style={styles.resetBtn}>

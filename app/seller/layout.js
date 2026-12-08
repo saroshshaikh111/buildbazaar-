@@ -12,7 +12,7 @@ export default function SellerAuthLayout({ children }) {
         if (!loading) {
             if (!user) {
                 // Not logged in -> Kick out immediately to login screen
-                router.replace('/auth');
+                router.replace('/auth?next=/seller');
             } else {
                 // Logged in -> Grant access
                 setVerified(true);

@@ -23,7 +23,7 @@ export default function CartDrawer() {
             <div 
                 style={{
                     position: 'fixed', right: 0, top: 0, height: '100%', width: '100%', maxWidth: '450px', 
-                    backgroundColor: '#fff', zIndex: 10000, boxShadow: '-25px 0 50px rgba(15, 23, 42, 0.15)', 
+                    backgroundColor: '#fff', zIndex: 10000, boxShadow: cartDrawerOpen ? '-25px 0 50px rgba(15, 23, 42, 0.15)' : 'none', 
                     transition: 'transform 0.4s cubic-bezier(0.16, 1, 0.3, 1)',
                     transform: cartDrawerOpen ? 'translateX(0)' : 'translateX(100%)',
                     display: 'flex', flexDirection: 'column'
@@ -35,7 +35,7 @@ export default function CartDrawer() {
                         <div style={{width: '2.5rem', height: '2.5rem', backgroundColor: '#0f172a', borderRadius: '0.75rem', display: 'flex', alignItems: 'center', justifyContent: 'center'}}>
                             <ShoppingCart style={{width: 20, height: 20, color: '#fff'}} />
                         </div>
-                        <h3 style={{fontSize: '1.25rem', fontWeight: 900, color: '#0f172a', margin: 0}}>Procurement Basket</h3>
+                        <h3 style={{fontSize: '1.25rem', fontWeight: 900, color: '#0f172a', margin: 0}}>Your Cart</h3>
                     </div>
                     <button onClick={() => setCartDrawerOpen(false)} style={{padding: '0.5rem', background: 'transparent', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center'}}>
                         <X style={{width: 24, height: 24, color: '#94a3b8'}} />
@@ -58,7 +58,7 @@ export default function CartDrawer() {
                                     <div style={{flex: 1, paddingRight: '1rem'}}>
                                         <p style={{fontSize: '0.9rem', fontWeight: 900, color: '#0f172a', margin: '0 0 0.25rem 0'}}>{item.title}</p>
                                         <p style={{fontSize: '0.65rem', fontWeight: 900, color: '#f97316', textTransform: 'uppercase', letterSpacing: '0.1em', margin: 0}}>
-                                            ₹{item.priceCurrent.toLocaleString()} / {item.unit ? item.unit.split(' ')[1] : 'unit'}
+                                            ₹{item.priceCurrent.toLocaleString()} {item.unit || ''}
                                         </p>
                                     </div>
                                     <button onClick={() => removeItem(item.id)} style={{background: 'transparent', border: 'none', color: '#cbd5e1', cursor: 'pointer', padding: '0.25rem'}}>
@@ -78,7 +78,7 @@ export default function CartDrawer() {
                 {/* Footer */}
                 <div style={{padding: '1.5rem', backgroundColor: '#f8fafc', borderTop: '1px solid #e2e8f0'}}>
                     <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '1.5rem'}}>
-                        <span style={{fontSize: '0.65rem', fontWeight: 900, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.2em'}}>Procurement Total</span>
+                        <span style={{fontSize: '0.65rem', fontWeight: 900, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.2em'}}>Total</span>
                         <span style={{fontSize: '2rem', fontWeight: 900, color: '#0f172a', letterSpacing: '-0.02em'}}>₹{totalPrice.toLocaleString()}</span>
                     </div>
                     
@@ -87,7 +87,7 @@ export default function CartDrawer() {
                         onClick={() => setCartDrawerOpen(false)}
                         style={{display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.75rem', width: '100%', height: '4rem', backgroundColor: '#0f172a', color: '#fff', borderRadius: '1rem', fontWeight: 900, letterSpacing: '0.05em', textDecoration: 'none', transition: '0.2s', boxShadow: '0 10px 20px -5px rgba(15, 23, 42, 0.4)'}}
                     >
-                        FINALIZE PROCUREMENT
+                        CHECKOUT
                     </Link>
                     
                     <p style={{fontSize: '0.6rem', textAlign: 'center', color: '#94a3b8', textTransform: 'uppercase', fontWeight: 900, letterSpacing: '0.15em', marginTop: '1rem', marginBottom: 0}}>

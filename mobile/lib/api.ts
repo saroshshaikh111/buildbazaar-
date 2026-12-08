@@ -16,6 +16,7 @@ export async function authedPost(path: string, body: unknown) {
 }
 
 export const PRIVACY_URL = `${API_BASE}/privacy`;
+export const HELP_URL = `${API_BASE}/help`;
 
 export function deleteAccount() {
   return authedPost('/api/account/delete', { confirm: 'DELETE' });

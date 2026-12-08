@@ -24,7 +24,7 @@ export default function OrdersPage() {
 
     useEffect(() => {
         if (!authLoading && !user) {
-            router.push('/auth');
+            router.push('/auth?next=/orders');
             return;
         }
 
@@ -79,19 +79,19 @@ export default function OrdersPage() {
             <nav style={{backgroundColor: '#fff', borderBottom: '1px solid #f1f5f9', height: '80px', display: 'flex', alignItems: 'center', marginBottom: '2rem'}}>
                 <div style={{maxWidth: '1024px', margin: '0 auto', padding: '0 1rem', width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center'}}>
                     <Link href="/" style={{display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#94a3b8', fontWeight: 900, fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.1em', textDecoration: 'none'}}>
-                        <ChevronLeft style={{width: '16px', height: '16px'}} /> BACK TO DASHBOARD
+                        <ChevronLeft style={{width: '16px', height: '16px'}} /> HOME
                     </Link>
                     <div style={{display: 'flex', alignItems: 'center', gap: '0.5rem'}}>
                         <Package style={{width: '20px', height: '20px', color: '#f97316'}} />
-                        <span style={{fontWeight: 900, fontSize: '0.65rem', textTransform: 'uppercase', letterSpacing: '0.3em'}}>My Procurement</span>
+                        <span style={{fontWeight: 900, fontSize: '0.65rem', textTransform: 'uppercase', letterSpacing: '0.3em'}}>BuildBazaar</span>
                     </div>
                 </div>
             </nav>
 
             <main style={{maxWidth: '1024px', margin: '0 auto', padding: '0 1rem'}}>
                 <div style={{marginBottom: '2rem'}}>
-                    <h1 style={{fontSize: '2rem', fontWeight: 900, color: '#0f172a'}}>Returns & Orders</h1>
-                    <p style={{color: '#64748b', fontSize: '1rem', marginTop: '0.5rem'}}>Track, return, or buy materials again for your project sites.</p>
+                    <h1 style={{fontSize: '2rem', fontWeight: 900, color: '#0f172a'}}>My Orders</h1>
+                    <p style={{color: '#64748b', fontSize: '1rem', marginTop: '0.5rem'}}>See the status of your orders.</p>
                 </div>
 
                 {orders.length === 0 ? (
@@ -99,10 +99,10 @@ export default function OrdersPage() {
                         <div style={{width: '64px', height: '64px', backgroundColor: '#f8fafc', borderRadius: '16px', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1.5rem'}}>
                             <Package style={{width: '32px', height: '32px', color: '#94a3b8'}} />
                         </div>
-                        <h2 style={{fontSize: '1.25rem', fontWeight: 900, marginBottom: '0.5rem'}}>No typical orders yet</h2>
-                        <p style={{color: '#64748b', marginBottom: '2rem'}}>Looks like you haven't placed any raw material orders.</p>
+                        <h2 style={{fontSize: '1.25rem', fontWeight: 900, marginBottom: '0.5rem'}}>No orders yet</h2>
+                        <p style={{color: '#64748b', marginBottom: '2rem'}}>Your orders will show here.</p>
                         <Link href="/products" style={{backgroundColor: '#f97316', color: '#fff', padding: '0.875rem 2rem', borderRadius: '0.75rem', fontWeight: 800, textDecoration: 'none', display: 'inline-block'}}>
-                            Start Sourcing
+                            See Materials
                         </Link>
                     </div>
                 ) : (
@@ -111,7 +111,7 @@ export default function OrdersPage() {
                             <div key={order.id} style={{backgroundColor: '#fff', borderRadius: '24px', border: '1px solid #e2e8f0', overflow: 'hidden', boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.05)'}}>
                                 {/* Order Header */}
                                 <div style={{backgroundColor: '#f8fafc', padding: '1.5rem', borderBottom: '1px solid #e2e8f0', display: 'flex', flexWrap: 'wrap', gap: '2rem', justifyContent: 'space-between'}}>
-                                    <div style={{display: 'flex', gap: '3rem'}}>
+                                    <div style={{display: 'flex', flexWrap: 'wrap', gap: '1rem 3rem'}}>
                                         <div>
                                             <span style={{display: 'block', fontSize: '0.65rem', fontWeight: 900, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: '0.25rem'}}>Order Placed</span>
                                             <span style={{fontSize: '0.875rem', fontWeight: 700, color: '#0f172a'}}>
@@ -134,11 +134,16 @@ export default function OrdersPage() {
                                 </div>
                                 
                                 {/* Order Status & Items */}
-                                {/* Order Status Timeline & Escrow Engine */}
+                                {/* Order status */}
                                 <div style={{padding: '1.5rem', borderBottom: '1px solid #f1f5f9'}}>
                                     <div style={{padding: '1.5rem', backgroundColor: '#f8fafc', borderRadius: '16px', border: '1px solid #e2e8f0'}}>
                                         <div style={{display: 'flex', justifyContent: 'space-between', marginBottom: order.status === 'Dispatched' || order.status === 'Delivered' || order.status === 'Disputed' ? '1.5rem' : '0'}}>
-                                            {['Processing', 'Dispatched', 'Delivered'].map((step, idx) => {
+                                            {order.status === 'Cancelled' && (
+                                                <div style={{flex: 1, padding: '0.75rem', backgroundColor: '#fef2f2', color: '#b91c1c', borderRadius: '0.5rem', fontSize: '0.8rem', fontWeight: 700, textAlign: 'center'}}>
+                                                    This order is cancelled. You do not need to pay.
+                                                </div>
+                                            )}
+                                            {order.status !== 'Cancelled' && ['Processing', 'Dispatched', 'Delivered'].map((step, idx) => {
                                                 const steps = ['Processing', 'Dispatched', 'Delivered'];
                                                 const currentIdx = order.status === 'Disputed' ? 1 : (steps.indexOf(order.status) !== -1 ? steps.indexOf(order.status) : 0);
                                                 const isCompleted = idx <= currentIdx;
@@ -201,7 +206,7 @@ export default function OrdersPage() {
                                 
                                 <div style={{backgroundColor: '#f8fafc', padding: '1rem 1.5rem', borderTop: '1px solid #e2e8f0', display: 'flex', justifyContent: 'flex-end'}}>
                                     <Link href={`/order-success/${order.id}`} style={{color: '#f97316', fontSize: '0.85rem', fontWeight: 900, textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '0.5rem'}}>
-                                        View Full Proforma <ArrowRight style={{width: 16, height: 16}} />
+                                        See full order <ArrowRight style={{width: 16, height: 16}} />
                                     </Link>
                                 </div>
                             </div>

@@ -5,17 +5,7 @@ import { useSearchParams, useRouter } from 'next/navigation';
 import { supabase } from '../../lib/supabaseClient';
 import Link from 'next/link';
 import { useCart } from '../context/CartContext';
-import { Building2, ArrowLeft, ShoppingCart, Star, ShieldCheck, Filter, Search } from 'lucide-react';
-
-// Fallback Mock Data maintaining the same structure as the homepage
-const fallbackProducts = [
-    { id: 'p1', title: 'UltraTech Cement OPC 53', brand: 'UltraTech', category: 'Cement', verified: true, tag: 'Best Seller', rating: 4.6, reviews: 2340, priceCurrent: 380, priceOld: 420, discount: '10% OFF', unit: 'per bag (50kg)' },
-    { id: 'p2', title: 'Tata Tiscon TMT Bar Fe500D', brand: 'Tata Steel', category: 'Steel & TMT', verified: true, tag: 'Top Rated', rating: 4.8, reviews: 1890, priceCurrent: 62500, priceOld: 68000, discount: '8% OFF', unit: 'per tonne' },
-    { id: 'p3', title: 'First Class Red Bricks', brand: 'Local Supplier', category: 'Bricks & Blocks', verified: true, tag: 'Bulk Deal', rating: 4.3, reviews: 870, priceCurrent: 8, priceOld: 10, discount: '20% OFF', unit: 'per piece' },
-    { id: 'p4', title: 'Finolex CPVC Pipes 1"', brand: 'Finolex', category: 'Plumbing', verified: true, tag: '', rating: 4.5, reviews: 560, priceCurrent: 245, priceOld: 280, discount: '12% OFF', unit: 'per 3m length' },
-    { id: 'p5', title: 'Havells LifeLine Wire 1.5mm', brand: 'Havells', category: 'Electricals', verified: true, tag: 'Popular', rating: 4.7, reviews: 1230, priceCurrent: 1450, priceOld: 1650, discount: '12% OFF', unit: 'per 90m coil' },
-    { id: 'p6', title: 'Asian Paints Ace Exterior', brand: 'Asian Paints', category: 'Paint & Finishes', verified: true, tag: '', rating: 4.4, reviews: 980, priceCurrent: 2150, priceOld: 2500, discount: '14% OFF', unit: 'per 20 L' }
-];
+import { Building2, ArrowLeft, ShoppingCart, Star, ShieldCheck, Search } from 'lucide-react';
 
 function ProductCatalog() {
     const searchParams = useSearchParams();
@@ -26,58 +16,33 @@ function ProductCatalog() {
     const categoryQuery = searchParams.get('category');
     const searchQuery = searchParams.get('search');
     
-    const [products, setProducts] = useState(fallbackProducts);
+    const [products, setProducts] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [failed, setFailed] = useState(false);
 
     useEffect(() => {
         async function fetchProducts() {
             setLoading(true);
+            setFailed(false);
             try {
                 let query = supabase.from('products').select('*');
                 
-                // GEOfencing logic: Show local city products + National products
-                const currentCity = typeof window !== 'undefined' ? (localStorage.getItem('bb-city') || 'National') : 'National';
-                
-                if (currentCity !== 'National') {
-                    query = query.or(`origin_city.eq."${currentCity}",origin_city.eq.National`);
-                } else {
-                    query = query.eq('origin_city', 'National');
-                }
-
                 if (categoryQuery) query = query.ilike('category', `%${categoryQuery}%`);
                 if (searchQuery) query = query.ilike('title', `%${searchQuery}%`);
                 
                 const { data, error } = await query.order('created_at', { ascending: false });
                 
-                if (data) {
-                    setProducts(data);
-                } else {
-                    applyLocalFilters();
-                }
+                if (error) throw error;
+                setProducts(data || []);
             } catch (err) {
-                // Supabase unavailable — use local mock data with filters
-                applyLocalFilters();
+                console.error('Could not load products:', err);
+                setProducts([]);
+                setFailed(true);
             } finally {
                 setLoading(false);
             }
         }
 
-        function applyLocalFilters() {
-            let filtered = fallbackProducts;
-            if (categoryQuery) {
-                filtered = filtered.filter(p => p.category.toLowerCase() === categoryQuery.toLowerCase());
-            }
-            if (searchQuery) {
-                const q = searchQuery.toLowerCase();
-                filtered = filtered.filter(p => 
-                    p.title.toLowerCase().includes(q) || 
-                    p.brand.toLowerCase().includes(q) ||
-                    p.category.toLowerCase().includes(q)
-                );
-            }
-            setProducts(filtered);
-        }
-        
         fetchProducts();
     }, [categoryQuery, searchQuery]);
 
@@ -113,12 +78,8 @@ function ProductCatalog() {
                 <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: '1rem', marginBottom: '2rem', borderBottom: '2px solid var(--slate-200)', paddingBottom: '1rem'}}>
                     <div>
                         <h1 style={{fontSize: '2rem', color: 'var(--slate-900)', marginBottom: '0.5rem'}}>{pageTitle}</h1>
-                        <p style={{color: 'var(--slate-500)', fontWeight: 500}}>{products.length} products found matching your criteria</p>
+                        <p style={{color: 'var(--slate-500)', fontWeight: 500}}>{loading || failed ? '' : `${products.length} ${products.length === 1 ? 'product' : 'products'}`}</p>
                     </div>
-                    {/* Mock Filtering Engine */}
-                    <button onClick={() => alert('Advanced filtering options are coming soon in the next update!')} style={{display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.5rem 1rem', backgroundColor: 'white', border: '1px solid var(--slate-300)', borderRadius: '0.5rem', fontWeight: 600, color: 'var(--slate-700)', cursor: 'pointer', flexShrink: 0}}>
-                        <Filter style={{width: 16, height: 16}} /> Filter & Sort
-                    </button>
                 </div>
 
                 {loading ? (
@@ -126,9 +87,9 @@ function ProductCatalog() {
                 ) : products.length === 0 ? (
                     <div style={{textAlign: 'center', padding: '4rem', backgroundColor: 'white', borderRadius: '1rem', border: '1px dashed var(--slate-300)'}}>
                         <Search style={{width: 48, height: 48, color: 'var(--slate-300)', margin: '0 auto 1rem auto'}} />
-                        <h3 style={{fontSize: '1.5rem', color: 'var(--slate-700)', marginBottom: '0.5rem'}}>No materials found</h3>
-                        <p style={{color: 'var(--slate-500)'}}>Try broadening your search term or checking a different category.</p>
-                        <Link href="/" style={{display: 'inline-block', marginTop: '1.5rem', padding: '0.75rem 1.5rem', backgroundColor: 'var(--slate-900)', color: 'white', borderRadius: '0.5rem', textDecoration: 'none', fontWeight: 600}}>Back to Directory</Link>
+                        <h3 style={{fontSize: '1.5rem', color: 'var(--slate-700)', marginBottom: '0.5rem'}}>{failed ? 'Could not load products' : 'No materials found'}</h3>
+                        <p style={{color: 'var(--slate-500)'}}>{failed ? 'Please check your internet and open this page again.' : 'Try another word or category, or WhatsApp us what you need: +91 88678 55362.'}</p>
+                        <Link href="/" style={{display: 'inline-block', marginTop: '1.5rem', padding: '0.75rem 1.5rem', backgroundColor: 'var(--slate-900)', color: 'white', borderRadius: '0.5rem', textDecoration: 'none', fontWeight: 600}}>Back to Home</Link>
                     </div>
                 ) : (
                     <div className="grid products-grid" style={{gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '1.5rem'}}>

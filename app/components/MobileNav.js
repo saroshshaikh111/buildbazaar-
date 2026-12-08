@@ -13,7 +13,7 @@ export default function MobileNav() {
         { name: 'Home', href: '/', icon: Home },
         { name: 'Shop', href: '/products', icon: Package },
         { name: 'Search', href: '/products?search=', icon: Search },
-        { name: 'Account', href: '/seller', icon: User },
+        { name: 'Orders', href: '/orders', icon: User },
     ];
 
     return (

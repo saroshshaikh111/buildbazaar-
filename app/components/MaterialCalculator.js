@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { Calculator, Ruler, Hash, Info, RefreshCw } from 'lucide-react';
 
-export default function MaterialCalculator({ category, unit }) {
+export default function MaterialCalculator({ category }) {
     const [length, setLength] = useState('');
     const [width, setWidth] = useState('');
     const [thickness, setThickness] = useState('');
@@ -14,15 +14,15 @@ export default function MaterialCalculator({ category, unit }) {
         const w = parseFloat(width);
         const t = parseFloat(thickness) || 0;
 
-        if (!l || !w) return;
+        if (!l || !w || (category === 'Cement' && !t)) { alert('Please fill all the boxes.'); return; }
 
         let total = 0;
         let explanation = "";
 
         if (category === 'Cement') {
-            // Approx: Volume in cu.ft * 0.88 bags per cu.ft for 1:2:4 mix
+            // 1:2:4 mix: 1.54 dry volume / 7 parts / 1.25 cu.ft per 50kg bag = about 0.18 bags per cu.ft
             const volumeCuFt = (l * w * (t / 12));
-            total = Math.ceil(volumeCuFt * 0.88);
+            total = Math.ceil(volumeCuFt * 0.18);
             explanation = `Based on a standard 1:2:4 concrete mix for a ${t}" thick slab.`;
         } else if (category === 'Bricks & Blocks') {
             // Approx: 50 bricks per 10 sq.ft for 4.5" wall
@@ -82,7 +82,7 @@ export default function MaterialCalculator({ category, unit }) {
                     </div>
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                    <label style={{ fontSize: '0.75rem', fontWeight: 800, color: '#c2410c', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Width (ft)</label>
+                    <label style={{ fontSize: '0.75rem', fontWeight: 800, color: '#c2410c', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{category === 'Cement' ? 'Width (ft)' : 'Height (ft)'}</label>
                     <div style={{ position: 'relative' }}>
                         <input 
                             type="number" 
@@ -120,9 +120,9 @@ export default function MaterialCalculator({ category, unit }) {
                 <div style={{ backgroundColor: 'white', borderRadius: '1rem', padding: '1.5rem', border: '2px solid #fed7aa', animation: 'fade-in 0.3s ease-out' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1rem' }}>
                         <div>
-                            <p style={{ color: '#64748b', fontSize: '0.875rem', fontWeight: 800, textTransform: 'uppercase', marginBottom: '0.25rem', margin: 0 }}>Recommended Order</p>
+                            <p style={{ color: '#64748b', fontSize: '0.875rem', fontWeight: 800, textTransform: 'uppercase', marginBottom: '0.25rem', margin: 0 }}>You need about</p>
                             <div style={{ fontSize: '2.25rem', fontWeight: 900, color: '#0f172a', lineHeight: 1.1 }}>
-                                {result.total} <span style={{ fontSize: '1.125rem', color: '#94a3b8', fontStyle: 'italic' }}>{unit.split(' ')[1] || 'Units'}</span>
+                                {result.total} <span style={{ fontSize: '1.125rem', color: '#94a3b8', fontStyle: 'italic' }}>{category === 'Cement' ? 'bags (50 kg)' : category === 'Bricks & Blocks' ? 'bricks' : 'litres'}</span>
                             </div>
                         </div>
                         <button 

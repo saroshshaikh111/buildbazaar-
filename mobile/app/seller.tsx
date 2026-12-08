@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { StyleSheet, Text, View, ScrollView, TouchableOpacity, TextInput, Image, Modal, ActivityIndicator, Alert, FlatList } from 'react-native';
+import { StyleSheet, Text, View, ScrollView, TouchableOpacity, TextInput, Image, Modal, ActivityIndicator, Alert, Linking } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
 import { updateOrderStatus, authedPost } from '../lib/api';
 import { gstinError } from '../lib/gstin';
+import ProductImage from '../components/ProductImage';
 
 // Admin is set at build time (EXPO_PUBLIC_ADMIN_EMAIL); never hard-coded.
 const ADMIN_EMAIL = (process.env.EXPO_PUBLIC_ADMIN_EMAIL || '').toLowerCase();
@@ -12,9 +13,13 @@ import { TrendingUp, Package, PackageOpen, DollarSign, Clock, Plus, X, Building2
 import * as ImagePicker from 'expo-image-picker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+const CATEGORIES = ['Cement', 'Steel & TMT', 'Bricks & Blocks', 'Sand & Aggregates', 'Paint & Finishes', 'Plumbing', 'Electricals', 'Wood & Plywood'];
+const SPEEDS = [{ value: 'Express (24h)', label: 'Within 24 hours' }, { value: 'Standard (3-5 Days)', label: '3 to 5 days' }];
+const EMPTY_PRODUCT = { title: '', brand: '', category: '', priceCurrent: '', priceOld: '', unit: '', fileUri: null, originCity: 'Hubballi', deliverySpeed: 'Express (24h)' };
+
 export default function SellerDashboard() {
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const insets = useSafeAreaInsets();
 
   const [activeTab, setActiveTab] = useState('overview');
@@ -25,9 +30,7 @@ export default function SellerDashboard() {
   // Modal State
   const [showModal, setShowModal] = useState(false);
   const [editingProductId, setEditingProductId] = useState<string | null>(null);
-  const [newProduct, setNewProduct] = useState<any>({
-    title: '', brand: '', category: 'Cement', priceCurrent: '', priceOld: '', unit: '', fileUri: null, originCity: 'National', deliverySpeed: 'Standard (3-5 Days)'
-  });
+  const [newProduct, setNewProduct] = useState<any>(EMPTY_PRODUCT);
   const [uploading, setUploading] = useState(false);
 
   const [isAuthorized, setIsAuthorized] = useState(false);
@@ -35,6 +38,7 @@ export default function SellerDashboard() {
   const [dealer, setDealer] = useState<any>(null);
 
   useEffect(() => {
+    if (authLoading) return; // wait until we know if they are logged in
     if (!user) {
       router.replace('/auth?redirect=/seller');
       return;
@@ -80,7 +84,7 @@ export default function SellerDashboard() {
     if (user && (isAuthorized || isAdmin)) {
       fetchData();
     }
-  }, [user, isAuthorized]);
+  }, [user, authLoading, isAuthorized]);
 
   const revenue = orders.filter(o => o.status !== 'Cancelled').reduce((sum, order) => sum + Number(order.total_amount || 0), 0);
   const pendingCount = orders.filter(o => o.status === 'Processing').length;
@@ -139,8 +143,8 @@ export default function SellerDashboard() {
   };
 
   const handleAddProduct = async () => {
-    if (!newProduct.title || !newProduct.priceCurrent || !newProduct.brand || !newProduct.unit) {
-      Alert.alert('Missing Fields', 'Please fill in all required product fields.');
+    if (!newProduct.title || !newProduct.brand || !newProduct.unit || !newProduct.category || !(Number(newProduct.priceCurrent) > 0)) {
+      Alert.alert('Something is missing', 'Please fill product name, brand, category, unit and a price above 0.');
       return;
     }
 
@@ -185,7 +189,6 @@ export default function SellerDashboard() {
         priceCurrent: Number(newProduct.priceCurrent),
         priceOld: newProduct.priceOld ? Number(newProduct.priceOld) : null,
         unit: newProduct.unit,
-        seller_id: user?.id,
         origin_city: newProduct.originCity || user?.user_metadata?.warehouse_city || 'National',
         delivery_speed: newProduct.deliverySpeed || 'Standard (3-5 Days)'
       };
@@ -203,6 +206,7 @@ export default function SellerDashboard() {
           setProducts(products.map(p => p.id === editingProductId ? updatedData[0] : p));
         }
       } else {
+        payload.seller_id = user?.id; // set once: an admin edit must not take over a dealer's product
         payload.id = 'v_' + Math.random().toString(36).substring(2, 9);
         const { data: insertedData, error: dbError } = await supabase.from('products').insert([payload]).select();
         if (dbError) throw dbError;
@@ -213,14 +217,30 @@ export default function SellerDashboard() {
       
       setShowModal(false);
       setEditingProductId(null);
-      setNewProduct({ title: '', brand: '', category: 'Cement', priceCurrent: '', priceOld: '', unit: '', fileUri: null, originCity: 'National', deliverySpeed: 'Standard (3-5 Days)' });
-      Alert.alert('Success', 'Catalog updated successfully!');
+      setNewProduct(EMPTY_PRODUCT);
+      Alert.alert('Success', 'Your product is saved.');
 
     } catch (err: any) {
-      Alert.alert('Upload Error', err.message || 'Error uploading product.');
+      Alert.alert('Not saved', err.message || 'Error uploading product.');
     } finally {
       setUploading(false);
     }
+  };
+
+  const handleDeleteProduct = (prod: any) => {
+    Alert.alert('Remove product?', `Buyers will not see "${prod.title}" any more.`, [
+      { text: 'Keep', style: 'cancel' },
+      {
+        text: 'Remove', style: 'destructive', onPress: async () => {
+          try {
+            await authedPost('/api/dealer/delete-product', { productId: prod.id });
+            setProducts((prev) => prev.filter((p) => p.id !== prod.id));
+          } catch (err: any) {
+            Alert.alert('Not removed', err.message);
+          }
+        },
+      },
+    ]);
   };
 
   const StatCard = ({ title, value, IconComponent, trend, colorCode }: any) => (
@@ -269,14 +289,14 @@ export default function SellerDashboard() {
             onChangeText={t => setOnboardingData({...onboardingData, businessName: t})}
           />
 
-          <Text style={styles.label}>Warehouse / Yard City</Text>
+          <Text style={styles.label}>Shop area and city</Text>
           <TextInput 
             style={styles.input}
             placeholder="e.g. Hubli"
             value={onboardingData.warehouseCity}
             onChangeText={t => setOnboardingData({...onboardingData, warehouseCity: t})}
           />
-          <Text style={styles.helpText}>This ensures we only show your products to nearby buyers.</Text>
+          <Text style={styles.helpText}>So buyers and our team know where your shop is.</Text>
 
           <Text style={styles.label}>Mobile Number (for order calls)</Text>
           <TextInput 
@@ -300,7 +320,7 @@ export default function SellerDashboard() {
           <Text style={styles.helpText}>Add your GSTIN to get the ✓ Verified badge after we check it. You can still sell without it.</Text>
 
           <TouchableOpacity style={styles.primaryBtn} onPress={handleOnboarding} disabled={uploading}>
-            {uploading ? <ActivityIndicator color="#fff" /> : <Text style={styles.primaryBtnText}>Activate Seller Account</Text>}
+            {uploading ? <ActivityIndicator color="#fff" /> : <Text style={styles.primaryBtnText}>Open My Shop</Text>}
           </TouchableOpacity>
         </View>
       </View>
@@ -346,7 +366,7 @@ export default function SellerDashboard() {
             onPress={() => setActiveTab('inventory')}
           >
             <Package color={activeTab === 'inventory' ? '#ea580c' : '#94a3b8'} size={18} />
-            <Text style={[styles.tabText, activeTab === 'inventory' && styles.tabTextActive]}>Inventory</Text>
+            <Text style={[styles.tabText, activeTab === 'inventory' && styles.tabTextActive]}>Products</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -354,24 +374,24 @@ export default function SellerDashboard() {
       <ScrollView style={styles.content} contentContainerStyle={styles.contentScroll}>
         {activeTab === 'overview' && (
           <View>
-            <Text style={styles.sectionTitle}>Global Analytics</Text>
-            <Text style={styles.sectionDesc}>Live breakdown of platform metrics and incoming orders.</Text>
+            <Text style={styles.sectionTitle}>My Shop</Text>
+            <Text style={styles.sectionDesc}>Your sales and new orders.</Text>
             {dealer && (
               <View style={{ padding: 14, borderRadius: 14, marginBottom: 14, borderWidth: 1, borderColor: dealer.verified ? '#bbf7d0' : '#fed7aa', backgroundColor: dealer.verified ? '#f0fdf4' : '#fff7ed' }}>
                 <Text style={{ fontWeight: '700', color: dealer.verified ? '#166534' : '#9a3412' }}>
                   {dealer.verified ? '✓ Verified dealer: your products show the Verified badge.'
                     : dealer.gstin ? '⏳ GST number received. We will verify it and add the ✓ Verified badge soon.'
-                    : 'Add your GST number to get the ✓ Verified badge. WhatsApp us your GSTIN.'}
+                    : 'Add your GST number to get the ✓ Verified badge. WhatsApp your GSTIN to +91 88678 55362.'}
                 </Text>
               </View>
             )}
             
             <StatCard title="Total Sales" value={`₹${revenue.toLocaleString('en-IN')}`} IconComponent={DollarSign} trend="No fee. Buyer pays you directly" colorCode="#10b981" />
-            <StatCard title="Total Active Products" value={products.length} IconComponent={Package} trend="Live catalog size" colorCode="#3b82f6" />
-            <StatCard title="Pending Fulfillment" value={pendingCount} IconComponent={Clock} trend={pendingCount > 0 ? "Requires attention" : "All orders fulfilled"} colorCode="#f59e0b" />
+            <StatCard title="Products" value={products.length} IconComponent={Package} trend="Buyers can see these" colorCode="#3b82f6" />
+            <StatCard title="Orders to send" value={pendingCount} IconComponent={Clock} trend={pendingCount > 0 ? "Please call the buyer" : "Nothing waiting"} colorCode="#f59e0b" />
 
             <View style={styles.recentOrdersBox}>
-              <Text style={styles.recentOrdersTitle}>Recent Order Activity</Text>
+              <Text style={styles.recentOrdersTitle}>Recent orders</Text>
               {orders.slice(0, 5).map(order => (
                 <View key={order.id} style={styles.recentOrderRow}>
                   <View style={{flex: 1}}>
@@ -390,9 +410,10 @@ export default function SellerDashboard() {
 
         {activeTab === 'orders' && (
           <View>
-            <Text style={styles.sectionTitle}>Fulfillment Queue</Text>
-            <Text style={styles.sectionDesc}>Manage and progress live orders across the network.</Text>
+            <Text style={styles.sectionTitle}>Orders</Text>
+            <Text style={styles.sectionDesc}>Call the buyer, then change the status.</Text>
 
+            {orders.length === 0 && <Text style={{ color: '#64748b' }}>No orders yet.</Text>}
             {orders.map(order => (
               <View key={order.id} style={styles.orderCard}>
                 <View style={styles.orderHeader}>
@@ -407,7 +428,8 @@ export default function SellerDashboard() {
                 </View>
 
                 <View style={{ paddingHorizontal: 16, paddingTop: 12 }}>
-                  <Text style={{ fontWeight: '800', color: '#0f172a' }}>{order.customer_name}{order.buyer_phone ? ' · ' + order.buyer_phone : ''}</Text>
+                  <Text style={{ fontWeight: '800', color: '#0f172a' }}>{order.customer_name}</Text>
+                  {order.buyer_phone ? <Text style={{ color: '#ea580c', fontWeight: '800', paddingVertical: 6 }} onPress={() => Linking.openURL('tel:' + order.buyer_phone).catch(() => {})}>Call {order.buyer_phone}</Text> : null}
                   <Text style={{ color: '#64748b', marginTop: 2 }}>{order.shipping_address} {order.pincode}</Text>
                   <Text style={{ color: '#64748b', marginTop: 2 }}>{order.delivery_date ? new Date(order.delivery_date).toLocaleDateString('en-IN') : 'Flexible'} {order.delivery_slot || ''} · {order.payment_method || 'COD'}</Text>
                 </View>
@@ -446,14 +468,14 @@ export default function SellerDashboard() {
           <View>
             <View style={styles.invHeaderRow}>
               <View style={{flex: 1}}>
-                <Text style={styles.sectionTitle}>Inventory Catalog</Text>
-                <Text style={styles.sectionDesc}>Manage your storefront products.</Text>
+                <Text style={styles.sectionTitle}>Products</Text>
+                <Text style={styles.sectionDesc}>Add, edit or remove products.</Text>
               </View>
               <TouchableOpacity 
                 style={styles.addBtn}
                 onPress={() => {
                   setEditingProductId(null);
-                  setNewProduct({ title: '', brand: '', category: 'Cement', priceCurrent: '', priceOld: '', unit: '', fileUri: null, originCity: 'National', deliverySpeed: 'Standard (3-5 Days)' });
+                  setNewProduct(EMPTY_PRODUCT);
                   setShowModal(true);
                 }}
               >
@@ -465,28 +487,23 @@ export default function SellerDashboard() {
             {products.map(prod => (
               <View key={prod.id} style={styles.prodCard}>
                 <View style={styles.prodImgBox}>
-                  {prod.images?.[0] ? (
-                    <Image source={{ uri: prod.images[0] }} style={styles.prodImg} />
-                  ) : (
-                    <ImageIcon color="#94a3b8" size={24} />
-                  )}
+                  <ProductImage path={prod.images?.[0]} style={styles.prodImg} />
                 </View>
                 <View style={styles.prodInfo}>
                   <Text style={styles.prodTitle} numberOfLines={2}>{prod.title}</Text>
                   <Text style={styles.prodBrand}>{prod.brand} • {prod.category}</Text>
                   <Text style={styles.prodPrice}>₹{Number(prod.priceCurrent).toLocaleString('en-IN')} <Text style={{fontSize: 11, color: '#64748b'}}>{prod.unit}</Text></Text>
-                  <Text style={styles.prodOrigin}>{prod.origin_city || 'National'} Fulfillment</Text>
+                  <Text style={styles.prodOrigin}>From {!prod.origin_city || prod.origin_city === 'National' ? 'Hubballi-Dharwad' : prod.origin_city}</Text>
                 </View>
+                <View style={{ gap: 8 }}>
                 <TouchableOpacity 
                   style={styles.editBtn}
                   onPress={() => {
-                    const validCats = ['Cement', 'Steel & TMT', 'Bricks & Blocks', 'Plumbing', 'Electricals', 'Paint & Finishes'];
-                    const safeCat = validCats.includes(prod.category) ? prod.category : 'Cement';
                     setEditingProductId(prod.id);
                     setNewProduct({
                       title: prod.title,
                       brand: prod.brand,
-                      category: safeCat,
+                      category: CATEGORIES.includes(prod.category) ? prod.category : '',
                       priceCurrent: prod.priceCurrent ? prod.priceCurrent.toString() : '',
                       priceOld: prod.priceOld ? prod.priceOld.toString() : '',
                       unit: prod.unit,
@@ -499,6 +516,10 @@ export default function SellerDashboard() {
                 >
                   <Text style={styles.editBtnText}>Edit</Text>
                 </TouchableOpacity>
+                <TouchableOpacity style={styles.editBtn} onPress={() => handleDeleteProduct(prod)}>
+                  <Text style={[styles.editBtnText, { color: '#dc2626' }]}>Remove</Text>
+                </TouchableOpacity>
+                </View>
               </View>
             ))}
           </View>
@@ -511,7 +532,7 @@ export default function SellerDashboard() {
           <TouchableOpacity onPress={() => setShowModal(false)} style={styles.closeBtn}>
             <X color="#0f172a" size={24} />
           </TouchableOpacity>
-          <Text style={styles.modalTitle}>{editingProductId ? 'Edit Material' : 'List New Material'}</Text>
+          <Text style={styles.modalTitle}>{editingProductId ? 'Edit Product' : 'Add Product'}</Text>
         </View>
         
         <ScrollView style={styles.modalScroll} keyboardShouldPersistTaps="handled">
@@ -520,16 +541,19 @@ export default function SellerDashboard() {
             <TextInput style={styles.input} value={newProduct.title} onChangeText={t => setNewProduct({...newProduct, title: t})} placeholder="e.g. UltraTech Weather Plus Cement" />
           </View>
 
-          <View style={styles.formRow}>
-            <View style={styles.formGroupHalfLeft}>
-              <Text style={styles.label}>Brand</Text>
-              <TextInput style={styles.input} value={newProduct.brand} onChangeText={t => setNewProduct({...newProduct, brand: t})} placeholder="e.g. UltraTech" />
-            </View>
-            <View style={styles.formGroupHalfRight}>
-              <Text style={styles.label}>Category</Text>
-              <View style={styles.input}>
-                <TextInput style={{flex: 1}} value={newProduct.category} onChangeText={t => setNewProduct({...newProduct, category: t})} placeholder="Cement, Steel..." />
-              </View>
+          <View style={styles.formGroup}>
+            <Text style={styles.label}>Brand</Text>
+            <TextInput style={styles.input} value={newProduct.brand} onChangeText={t => setNewProduct({...newProduct, brand: t})} placeholder="e.g. UltraTech" />
+          </View>
+
+          <View style={styles.formGroup}>
+            <Text style={styles.label}>Category</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: 8 }}>
+              {CATEGORIES.map((o) => (
+                <TouchableOpacity key={o} style={[styles.statusChip, newProduct.category === o && styles.statusChipActive]} onPress={() => setNewProduct({ ...newProduct, category: o })}>
+                  <Text style={[styles.statusChipText, newProduct.category === o && styles.statusChipTextActive]}>{o}</Text>
+                </TouchableOpacity>
+              ))}
             </View>
           </View>
 
@@ -545,12 +569,23 @@ export default function SellerDashboard() {
           </View>
 
           <View style={styles.formGroup}>
-            <Text style={styles.label}>Shipping Origin City</Text>
-            <TextInput style={styles.input} value={newProduct.originCity} onChangeText={t => setNewProduct({...newProduct, originCity: t})} placeholder="e.g. Hubli, Delhi, or National" />
+            <Text style={styles.label}>Your city</Text>
+            <TextInput style={styles.input} value={newProduct.originCity} onChangeText={t => setNewProduct({...newProduct, originCity: t})} placeholder="e.g. Hubballi or Dharwad" />
           </View>
 
           <View style={styles.formGroup}>
-            <Text style={styles.label}>Product Image</Text>
+            <Text style={styles.label}>How fast can you deliver?</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: 8 }}>
+              {SPEEDS.map((o) => (
+                <TouchableOpacity key={o.value} style={[styles.statusChip, newProduct.deliverySpeed === o.value && styles.statusChipActive]} onPress={() => setNewProduct({ ...newProduct, deliverySpeed: o.value })}>
+                  <Text style={[styles.statusChipText, newProduct.deliverySpeed === o.value && styles.statusChipTextActive]}>{o.label}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </View>
+
+          <View style={styles.formGroup}>
+            <Text style={styles.label}>Product photo</Text>
             <TouchableOpacity style={styles.imagePickerBtn} onPress={pickImage}>
               {newProduct.fileUri ? (
                 <Image source={{uri: newProduct.fileUri || undefined}} style={{width: '100%', height: '100%', borderRadius: 8}} />
@@ -564,7 +599,7 @@ export default function SellerDashboard() {
           </View>
 
           <TouchableOpacity style={[styles.primaryBtn, {marginTop: 20, marginBottom: 40}]} onPress={handleAddProduct} disabled={uploading}>
-            {uploading ? <ActivityIndicator color="#fff" /> : <Text style={styles.primaryBtnText}>{editingProductId ? 'Save Changes' : 'Publish Material'}</Text>}
+            {uploading ? <ActivityIndicator color="#fff" /> : <Text style={styles.primaryBtnText}>{editingProductId ? 'Save Changes' : 'Add Product'}</Text>}
           </TouchableOpacity>
         </ScrollView>
       </Modal>

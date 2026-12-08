@@ -1,4 +1,5 @@
 import './globals.css';
+import Script from 'next/script';
 import { CartProvider } from './context/CartContext';
 import { AuthProvider } from './context/AuthContext';
 import CartDrawer from './components/CartDrawer';
@@ -31,6 +32,8 @@ export default function RootLayout({ children }) {
         <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
       </head>
       <body>
+        {/* Vercel Web Analytics: visit counts, no cookies. Must be switched on in the Vercel dashboard. */}
+        <Script src="/_vercel/insights/script.js" strategy="afterInteractive" />
         <AuthProvider>
             <CartProvider>
                 {children}

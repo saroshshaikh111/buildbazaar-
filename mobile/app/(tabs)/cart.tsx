@@ -1,9 +1,10 @@
 import React from 'react';
-import { StyleSheet, Text, View, FlatList, TouchableOpacity, Image, Alert } from 'react-native';
+import { StyleSheet, Text, View, FlatList, TouchableOpacity, Alert } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useCart } from '../../context/CartContext';
 import { useAuth } from '../../context/AuthContext';
 import { Trash2, ShoppingCart, Plus, Minus, ArrowRight, ShieldCheck, Building2 } from 'lucide-react-native';
+import ProductImage from '../../components/ProductImage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export default function CartScreen() {
@@ -12,23 +13,17 @@ export default function CartScreen() {
   const { cart, updateQuantity, removeItem, totalItems, totalPrice } = useCart();
   const insets = useSafeAreaInsets();
 
-  const getImageUri = (imagePath: any) => {
-    if (!imagePath) return 'https://via.placeholder.com/150';
-    if (imagePath.startsWith('http')) return imagePath;
-    return `https://gobuildbazaar.com${imagePath}`;
-  };
-
   const handleCheckoutRedirect = () => {
     if (cart.length === 0) {
-      alert('Your cart is empty. Sourced products first!');
+      alert('Your cart is empty.');
       return;
     }
     if (user) {
       router.push('/checkout');
     } else {
       Alert.alert(
-        'Authentication Required',
-        'Please log in to place your order.',
+        'Please log in',
+        'Log in or create an account to place your order.',
         [
           { text: 'Cancel', style: 'cancel' },
           { 
@@ -51,16 +46,16 @@ export default function CartScreen() {
               Build<Text style={styles.orangeLogoText}>Bazaar</Text><Text style={styles.dotComText}>.com</Text>
             </Text>
           </TouchableOpacity>
-          <Text style={styles.headerTitleText}>Procurement Cart</Text>
+          <Text style={styles.headerTitleText}>My Cart</Text>
         </View>
       </View>
 
       {cart.length === 0 ? (
         <View style={styles.emptyBox}>
           <ShoppingCart color="#94a3b8" size={64} style={styles.emptyIcon} />
-          <Text style={styles.emptyTitle}>Your Procurement Cart is Empty</Text>
+          <Text style={styles.emptyTitle}>Your cart is empty</Text>
           <Text style={styles.emptyDesc}>
-            Add cement, steel, pipes, or paint from the marketplace directory to start your order.
+            Add cement, steel, pipes or paint to start your order.
           </Text>
           <TouchableOpacity 
             style={styles.browseBtn} 
@@ -77,16 +72,12 @@ export default function CartScreen() {
             contentContainerStyle={styles.listContainer}
             renderItem={({ item }) => (
               <View style={styles.cartCard}>
-                <Image
-                  source={{ uri: getImageUri(item.images?.[0]) }}
-                  style={styles.cardImage}
-                  resizeMode="contain"
-                />
+                <ProductImage path={item.images?.[0]} style={styles.cardImage} />
                 
                 <View style={styles.cardInfo}>
                   <Text style={styles.cardBrand}>{item.brand}</Text>
                   <Text style={styles.cardTitle} numberOfLines={1}>{item.title}</Text>
-                  <Text style={styles.cardPrice}>₹{item.priceCurrent.toLocaleString('en-IN')} / {item.unit.split(' ')[1] || 'unit'}</Text>
+                  <Text style={styles.cardPrice}>₹{Number(item.priceCurrent || 0).toLocaleString('en-IN')} {item.unit || ''}</Text>
                   
                   {/* Quantity Modifier */}
                   <View style={styles.quantityRow}>
@@ -124,24 +115,24 @@ export default function CartScreen() {
           {/* Sourcing Summary footer */}
           <View style={styles.footerBox}>
             <View style={styles.summaryRow}>
-              <Text style={styles.summaryLabel}>Total Items Sourced:</Text>
+              <Text style={styles.summaryLabel}>Items:</Text>
               <Text style={styles.summaryValue}>{totalItems}</Text>
             </View>
             <View style={styles.summaryRow}>
-              <Text style={styles.summaryLabel}>Total Cost Estimate:</Text>
+              <Text style={styles.summaryLabel}>Total:</Text>
               <Text style={styles.summaryValueBold}>₹{totalPrice.toLocaleString('en-IN')}</Text>
             </View>
 
             <View style={styles.securityRow}>
               <ShieldCheck color="#16a34a" size={14} />
-              <Text style={styles.securityText}>Gated secure checkout powered by Supabase Auth</Text>
+              <Text style={styles.securityText}>You pay the dealer directly on delivery</Text>
             </View>
 
             <TouchableOpacity 
               style={styles.checkoutBtn}
               onPress={handleCheckoutRedirect}
             >
-              <Text style={styles.checkoutBtnText}>Proceed to Secure Checkout</Text>
+              <Text style={styles.checkoutBtnText}>Checkout</Text>
               <ArrowRight color="#ffffff" size={16} />
             </TouchableOpacity>
           </View>

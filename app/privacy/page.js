@@ -14,7 +14,7 @@ export default function PrivacyPage() {
         <main style={{ maxWidth: 720, margin: '0 auto', padding: '2rem 1.25rem 7rem', color: '#0f172a', lineHeight: 1.65 }}>
             <Link href="/" style={a}>← BuildBazaar</Link>
             <h1 style={{ fontSize: '2rem', fontWeight: 900, margin: '1rem 0 0.25rem' }}>Privacy Policy</h1>
-            <p style={{ color: '#475569' }}>Last updated: 7 December 2026</p>
+            <p style={{ color: '#475569' }}>Last updated: 8 December 2026</p>
             <p style={{ marginTop: '1rem' }}>This policy covers the BuildBazaar Android app and the website gobuildbazaar.com. BuildBazaar helps people in Hubballi-Dharwad order building materials from local dealers.</p>
 
             <h2 style={h2}>What we collect</h2>
@@ -35,7 +35,7 @@ export default function PrivacyPage() {
                 <li><strong>The dealer you order from</strong> sees your order details, so they can call you and deliver.</li>
                 <li><strong>Everyone</strong> can see the products, prices and photos that dealers publish.</li>
                 <li><strong>Companies that run our service:</strong> Supabase (database and login), Vercel (website hosting) and Resend (emails). They may store data outside India.</li>
-                <li><strong>On the website only:</strong> Google (sign-in, fonts and a YouTube video) and a public pincode service that turns your pincode into a city name.</li>
+                <li><strong>On the website only:</strong> Google (sign-in and fonts), a public pincode service that turns your pincode into a city name, and Vercel Web Analytics, which counts visits (page, the site you came from, device type and rough area) without cookies.</li>
                 <li><strong>Authorities,</strong> if the law requires it.</li>
             </ul>
             <p style={{ marginTop: '0.75rem' }}>We do not sell your data.</p>

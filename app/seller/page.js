@@ -8,6 +8,9 @@ import Link from 'next/link';
 import { useAuth } from '@/app/context/AuthContext';
 import { useRouter } from 'next/navigation';
 
+const CATEGORIES = ['Cement', 'Steel & TMT', 'Bricks & Blocks', 'Sand & Aggregates', 'Paint & Finishes', 'Plumbing', 'Electricals', 'Wood & Plywood'];
+const EMPTY_PRODUCT = { title: '', brand: '', category: '', priceCurrent: '', priceOld: '', unit: '', file: null, originCity: 'Hubballi', deliverySpeed: 'Express (24h)' };
+
 export default function SellerDashboard() {
     const { user, loading: authLoading } = useAuth();
     const router = useRouter();
@@ -20,9 +23,7 @@ export default function SellerDashboard() {
     // Modal State
     const [showModal, setShowModal] = useState(false);
     const [editingProductId, setEditingProductId] = useState(null);
-    const [newProduct, setNewProduct] = useState({
-        title: '', brand: '', category: 'Cement', priceCurrent: '', priceOld: '', unit: '', file: null, originCity: 'National', deliverySpeed: 'Standard (3-5 Days)'
-    });
+    const [newProduct, setNewProduct] = useState(EMPTY_PRODUCT);
     const [uploading, setUploading] = useState(false);
 
     const [isAuthorized, setIsAuthorized] = useState(false);
@@ -34,7 +35,7 @@ export default function SellerDashboard() {
     useEffect(() => {
         if (!authLoading) {
             if (!user) {
-                router.push('/auth');
+                router.push('/auth?next=/seller');
                 return;
             }
 
@@ -86,7 +87,7 @@ export default function SellerDashboard() {
         }
         
         // Only fetch if authorized (Onboarded or Admin)
-        if (user && (isAuthorized || (user.email.toLowerCase() === (process.env.NEXT_PUBLIC_ADMIN_EMAIL || '').toLowerCase()))) {
+        if (user && (isAuthorized || ((user.email || '').toLowerCase() === (process.env.NEXT_PUBLIC_ADMIN_EMAIL || '').toLowerCase()))) {
             fetchData();
         }
         // Not onboarded: the dealers lookup above stops the spinner and shows the shop form
@@ -139,25 +140,13 @@ export default function SellerDashboard() {
         }
     };
 
-    const handleRepairData = async () => {
-        setLoading(true);
+    const handleDeleteProduct = async (prod) => {
+        if (!confirm(`Remove "${prod.title}" from your shop? Buyers will not see it any more.`)) return;
         try {
-            console.log("Starting data repair...");
-            // Force strict city tags based on keywords in titles
-            const { error: error1 } = await supabase.from('products').update({ origin_city: 'Dharwad' }).ilike('title', '%Dharwad%');
-            const { error: error2 } = await supabase.from('products').update({ origin_city: 'Delhi' }).ilike('title', '%Delhi%');
-            
-            if (error1 || error2) throw new Error("Database update failed.");
-
-            alert("🛡️ SUCCESS: Dharwad and Delhi materials have been digitally geofenced. Please refresh your homepage!");
-            
-            // Re-fetch local products list
-            const { data } = await supabase.from('products').select('*').order('created_at', { ascending: false });
-            if (data) setProducts(data);
+            await authedPost('/api/dealer/delete-product', { productId: prod.id });
+            setProducts(prev => prev.filter(p => p.id !== prod.id));
         } catch (err) {
-            alert("Repair failed: " + err.message);
-        } finally {
-            setLoading(false);
+            alert(err.message);
         }
     };
 
@@ -169,6 +158,7 @@ export default function SellerDashboard() {
 
     const handleAddProduct = async (e) => {
         e.preventDefault();
+        if (!(Number(newProduct.priceCurrent) > 0)) { alert('Please enter a price above 0.'); return; }
         setUploading(true);
         let imageUrl = '';
 
@@ -198,7 +188,6 @@ export default function SellerDashboard() {
                 "priceCurrent": Number(newProduct.priceCurrent),
                 "priceOld": newProduct.priceOld ? Number(newProduct.priceOld) : null,
                 unit: newProduct.unit,
-                seller_id: user.id,
                 origin_city: newProduct.originCity || user.user_metadata?.warehouse_city || 'National',
                 delivery_speed: newProduct.deliverySpeed || 'Standard (3-5 Days)'
             };
@@ -219,6 +208,7 @@ export default function SellerDashboard() {
                 }
             } else {
                 // Insert New
+                payload.seller_id = user.id; // set once: an admin edit must not take over a dealer's product
                 payload.id = 'v_' + Math.random().toString(36).substring(2, 9);
                 const { data: insertedData, error: dbError } = await supabase.from('products').insert([payload]).select();
                 if (dbError) throw dbError;
@@ -229,7 +219,7 @@ export default function SellerDashboard() {
             
             setShowModal(false);
             setEditingProductId(null);
-            setNewProduct({ title: '', brand: '', category: 'Cement', priceCurrent: '', priceOld: '', unit: '', file: null, originCity: 'National', deliverySpeed: 'Standard (3-5 Days)' });
+            setNewProduct(EMPTY_PRODUCT);
 
         } catch (err) {
             alert(err.message || 'Error uploading product.');
@@ -264,9 +254,9 @@ export default function SellerDashboard() {
                             <input required value={onboardingData.businessName} onChange={e => setOnboardingData({...onboardingData, businessName: e.target.value})} placeholder="e.g. Hubli Cements Ltd" style={{ width: '100%', padding: '0.75rem 1rem', borderRadius: '0.75rem', border: '1px solid #e2e8f0', outline: 'none' }} />
                         </div>
                         <div>
-                            <label style={{ fontSize: '0.85rem', fontWeight: 800, color: '#0f172a', display: 'block', marginBottom: '0.5rem' }}>Warehouse / Yard City</label>
+                            <label style={{ fontSize: '0.85rem', fontWeight: 800, color: '#0f172a', display: 'block', marginBottom: '0.5rem' }}>Shop area and city</label>
                             <input required value={onboardingData.warehouseCity} onChange={e => setOnboardingData({...onboardingData, warehouseCity: e.target.value})} placeholder="e.g. Hubli" style={{ width: '100%', padding: '0.75rem 1rem', borderRadius: '0.75rem', border: '1px solid #e2e8f0', outline: 'none' }} />
-                            <p style={{ fontSize: '0.75rem', color: '#94a3b8', marginTop: '0.5rem' }}>This ensures we only show your products to nearby buyers.</p>
+                            <p style={{ fontSize: '0.75rem', color: '#94a3b8', marginTop: '0.5rem' }}>So buyers and our team know where your shop is.</p>
                         </div>
                         <div>
                             <label style={{ fontSize: '0.85rem', fontWeight: 800, color: '#0f172a', display: 'block', marginBottom: '0.5rem' }}>Mobile Number (for order calls)</label>
@@ -278,7 +268,7 @@ export default function SellerDashboard() {
                             <p style={{ fontSize: '0.75rem', color: '#94a3b8', marginTop: '0.5rem' }}>Add your GSTIN to get the ✓ Verified badge after we check it. You can still sell without it.</p>
                         </div>
                         <button type="submit" disabled={uploading} style={{ background: '#f97316', color: 'white', padding: '1rem', borderRadius: '0.75rem', border: 'none', fontWeight: 800, cursor: 'pointer', marginTop: '1rem' }}>
-                            {uploading ? 'Setting up...' : 'Activate Seller Account'}
+                            {uploading ? 'Setting up...' : 'Open My Shop'}
                         </button>
                     </form>
                 </div>
@@ -345,13 +335,13 @@ export default function SellerDashboard() {
                 <div className="seller-sidebar">
                     <div className="seller-sidebar-nav">
                         <button className="sidebar-btn" onClick={() => setActiveTab('overview')} style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', padding: '1rem', borderRadius: '12px', border: 'none', background: activeTab === 'overview' ? '#e2e8f0' : 'transparent', color: activeTab === 'overview' ? '#0f172a' : '#64748b', fontWeight: 700, cursor: 'pointer', textAlign: 'left', transition: 'all 0.2s', fontSize: '1rem' }}>
-                            <TrendingUp style={{ width: 20, height: 20 }} /> Business Overview
+                            <TrendingUp style={{ width: 20, height: 20 }} /> Overview
                         </button>
                         <button className="sidebar-btn" onClick={() => setActiveTab('orders')} style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', padding: '1rem', borderRadius: '12px', border: 'none', background: activeTab === 'orders' ? '#e2e8f0' : 'transparent', color: activeTab === 'orders' ? '#0f172a' : '#64748b', fontWeight: 700, cursor: 'pointer', textAlign: 'left', transition: 'all 0.2s', fontSize: '1rem' }}>
-                            <PackageOpen style={{ width: 20, height: 20 }} /> Order Fulfillment {pendingCount > 0 && <span style={{ marginLeft: 'auto', background: '#ef4444', color: 'white', fontSize: '0.7rem', padding: '0.1rem 0.5rem', borderRadius: '1rem' }}>{pendingCount}</span>}
+                            <PackageOpen style={{ width: 20, height: 20 }} /> Orders {pendingCount > 0 && <span style={{ marginLeft: 'auto', background: '#ef4444', color: 'white', fontSize: '0.7rem', padding: '0.1rem 0.5rem', borderRadius: '1rem' }}>{pendingCount}</span>}
                         </button>
                         <button className="sidebar-btn" onClick={() => setActiveTab('inventory')} style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', padding: '1rem', borderRadius: '12px', border: 'none', background: activeTab === 'inventory' ? '#e2e8f0' : 'transparent', color: activeTab === 'inventory' ? '#0f172a' : '#64748b', fontWeight: 700, cursor: 'pointer', textAlign: 'left', transition: 'all 0.2s', fontSize: '1rem' }}>
-                            <Package style={{ width: 20, height: 20 }} /> Manage Inventory
+                            <Package style={{ width: 20, height: 20 }} /> Products
                         </button>
                         {isAdminUser && (
                             <button className="sidebar-btn" onClick={() => setActiveTab('dealers')} style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', padding: '1rem', borderRadius: '12px', border: 'none', background: activeTab === 'dealers' ? '#e2e8f0' : 'transparent', color: activeTab === 'dealers' ? '#0f172a' : '#64748b', fontWeight: 700, cursor: 'pointer', textAlign: 'left', fontSize: '1rem' }}>
@@ -366,25 +356,25 @@ export default function SellerDashboard() {
                     {activeTab === 'overview' && (
                         <div>
                             <div style={{ marginBottom: '2rem' }}>
-                                <h1 style={{ fontSize: '2rem', fontWeight: 900, color: '#0f172a' }}>Global Analytics</h1>
-                                <p style={{ color: '#64748b', fontSize: '1.1rem' }}>Live breakdown of platform metrics and incoming orders.</p>
+                                <h1 style={{ fontSize: '2rem', fontWeight: 900, color: '#0f172a' }}>{isAdminUser ? 'All Shops' : 'My Shop'}</h1>
+                                <p style={{ color: '#64748b', fontSize: '1.1rem' }}>Sales and new orders.</p>
                             </div>
                             {dealer && (
                                 <div style={{ marginBottom: '1.5rem', padding: '1rem 1.25rem', borderRadius: '16px', border: '1px solid ' + (dealer.verified ? '#bbf7d0' : '#fed7aa'), background: dealer.verified ? '#f0fdf4' : '#fff7ed', fontWeight: 700, color: dealer.verified ? '#166534' : '#9a3412' }}>
                                     {dealer.verified ? '✓ Verified dealer: your products show the Verified badge.'
                                         : dealer.gstin ? '⏳ GST number received. We will verify it and add the ✓ Verified badge soon.'
-                                        : 'Add your GST number to get the ✓ Verified badge. Email or WhatsApp us your GSTIN.'}
+                                        : 'Add your GST number to get the ✓ Verified badge. WhatsApp your GSTIN to +91 88678 55362.'}
                                 </div>
                             )}
 
                             <div className="seller-grid">
                                 <StatCard title="Total Sales" value={`₹${revenue.toLocaleString('en-IN')}`} icon={DollarSign} trend="No fee. Buyer pays you directly" colorCode="#10b981" />
-                                <StatCard title="Total Active Products" value={products.length} icon={Package} trend="Live catalog size" colorCode="#3b82f6" />
-                                <StatCard title="Pending Fulfillment" value={pendingCount} icon={Clock} trend={pendingCount > 0 ? "Requires attention" : "All orders fulfilled"} colorCode="#f59e0b" />
+                                <StatCard title="Products" value={products.length} icon={Package} trend="Buyers can see these" colorCode="#3b82f6" />
+                                <StatCard title="Orders to send" value={pendingCount} icon={Clock} trend={pendingCount > 0 ? "Please call the buyer" : "Nothing waiting"} colorCode="#f59e0b" />
                             </div>
                             
                             <div style={{ background: 'white', padding: '2rem', borderRadius: '24px', border: '1px solid #e2e8f0', boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.05)' }}>
-                                <h3 style={{ fontSize: '1.25rem', fontWeight: 800, marginBottom: '1.5rem', borderBottom: '1px solid #f1f5f9', paddingBottom: '1rem' }}>Recent Order Activity</h3>
+                                <h3 style={{ fontSize: '1.25rem', fontWeight: 800, marginBottom: '1.5rem', borderBottom: '1px solid #f1f5f9', paddingBottom: '1rem' }}>Recent orders</h3>
                                 {orders.slice(0, 5).map(order => (
                                     <div key={order.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '1rem 0', borderBottom: '1px solid #f1f5f9' }}>
                                         <div>
@@ -404,15 +394,16 @@ export default function SellerDashboard() {
                     {activeTab === 'orders' && (
                         <div>
                              <div style={{ marginBottom: '2rem' }}>
-                                <h1 style={{ fontSize: '2rem', fontWeight: 900, color: '#0f172a' }}>Fulfillment Queue</h1>
-                                <p style={{ color: '#64748b', fontSize: '1.1rem' }}>Manage and progress live orders across the network.</p>
+                                <h1 style={{ fontSize: '2rem', fontWeight: 900, color: '#0f172a' }}>Orders</h1>
+                                <p style={{ color: '#64748b', fontSize: '1.1rem' }}>Call the buyer, then change the status.</p>
                             </div>
 
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                                {orders.length === 0 && <p style={{ color: '#64748b' }}>No orders yet.</p>}
                                 {orders.map(order => (
                                     <div key={order.id} style={{ background: 'white', borderRadius: '24px', border: '1px solid #e2e8f0', overflow: 'hidden', boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.05)' }}>
-                                        <div style={{ padding: '1.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
-                                            <div style={{ display: 'flex', gap: '2rem' }}>
+                                        <div style={{ padding: '1.5rem', display: 'flex', flexWrap: 'wrap', gap: '1rem', justifyContent: 'space-between', alignItems: 'center', background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
+                                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1rem 2rem' }}>
                                                 <div>
                                                     <div style={{ fontSize: '0.75rem', fontWeight: 800, color: '#94a3b8', textTransform: 'uppercase' }}>Order ID</div>
                                                     <div style={{ fontWeight: 700, fontFamily: 'monospace' }}>{order.id.split('-')[0].toUpperCase()}</div>
@@ -442,7 +433,7 @@ export default function SellerDashboard() {
                                             </div>
                                         </div>
                                         <div style={{ padding: '1.5rem' }}>
-                                            <h4 style={{ fontSize: '0.875rem', fontWeight: 800, color: '#64748b', textTransform: 'uppercase', marginBottom: '1rem' }}>Order Items Manifest</h4>
+                                            <h4 style={{ fontSize: '0.875rem', fontWeight: 800, color: '#64748b', textTransform: 'uppercase', marginBottom: '1rem' }}>Items</h4>
                                             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '1rem' }}>
                                                 {order.order_items?.map(item => (
                                                     <div key={item.id} style={{ padding: '1rem', background: '#f8fafc', borderRadius: '12px', border: '1px solid #f1f5f9' }}>
@@ -489,16 +480,11 @@ export default function SellerDashboard() {
                         <div>
                             <div style={{ marginBottom: '2rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                                 <div>
-                                    <h1 style={{ fontSize: '2rem', fontWeight: 900, color: '#0f172a' }}>Inventory Catalog</h1>
-                                    <p style={{ color: '#64748b', fontSize: '1.1rem' }}>Manage your storefront products and pricing.</p>
+                                    <h1 style={{ fontSize: '2rem', fontWeight: 900, color: '#0f172a' }}>Products</h1>
+                                    <p style={{ color: '#64748b', fontSize: '1.1rem' }}>Add, edit or remove products.</p>
                                 </div>
                                 <div style={{ display: 'flex', gap: '1rem' }}>
-                                    {user?.email.toLowerCase() === (process.env.NEXT_PUBLIC_ADMIN_EMAIL || '').toLowerCase() && (
-                                        <button onClick={handleRepairData} style={{ background: '#f8fafc', color: '#64748b', border: '1px solid #e2e8f0', padding: '0.75rem 1.5rem', borderRadius: '0.75rem', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                                            <ShieldCheck style={{ width: 20, height: 20 }} /> Repair Site Data
-                                        </button>
-                                    )}
-                                    <button onClick={() => { setEditingProductId(null); setNewProduct({ title: '', brand: '', category: 'Cement', priceCurrent: '', priceOld: '', unit: '', file: null, originCity: 'National', deliverySpeed: 'Standard (3-5 Days)' }); setShowModal(true); }} style={{ background: '#f97316', color: 'white', border: 'none', padding: '0.75rem 1.5rem', borderRadius: '0.75rem', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', boxShadow: '0 4px 6px -1px rgba(249, 115, 22, 0.2)' }}>
+                                    <button onClick={() => { setEditingProductId(null); setNewProduct(EMPTY_PRODUCT); setShowModal(true); }} style={{ background: '#f97316', color: 'white', border: 'none', padding: '0.75rem 1.5rem', borderRadius: '0.75rem', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', boxShadow: '0 4px 6px -1px rgba(249, 115, 22, 0.2)' }}>
                                         <Plus style={{ width: 20, height: 20 }} /> Add New Product
                                     </button>
                                 </div>
@@ -512,7 +498,7 @@ export default function SellerDashboard() {
                                             <th style={{ padding: '1rem', textAlign: 'left', fontSize: '0.75rem', fontWeight: 800, color: '#64748b', textTransform: 'uppercase' }}>Category</th>
                                             <th style={{ padding: '1rem', textAlign: 'left', fontSize: '0.75rem', fontWeight: 800, color: '#64748b', textTransform: 'uppercase' }}>Current Price</th>
                                             <th style={{ padding: '1rem', textAlign: 'left', fontSize: '0.75rem', fontWeight: 800, color: '#64748b', textTransform: 'uppercase' }}>Unit</th>
-                                            <th style={{ padding: '1rem', textAlign: 'left', fontSize: '0.75rem', fontWeight: 800, color: '#64748b', textTransform: 'uppercase' }}>Origin City</th>
+                                            <th style={{ padding: '1rem', textAlign: 'left', fontSize: '0.75rem', fontWeight: 800, color: '#64748b', textTransform: 'uppercase' }}>City</th>
                                             <th style={{ padding: '1rem', textAlign: 'right', fontSize: '0.75rem', fontWeight: 800, color: '#64748b', textTransform: 'uppercase' }}>Actions</th>
                                         </tr>
                                     </thead>
@@ -543,13 +529,11 @@ export default function SellerDashboard() {
                                                 <td style={{ padding: '1rem', textAlign: 'right' }}>
                                                     <button 
                                                         onClick={() => {
-                                                            const validCats = ['Cement', 'Steel & TMT', 'Bricks & Blocks', 'Plumbing', 'Electricals', 'Paint & Finishes'];
-                                                            const safeCat = validCats.includes(prod.category) ? prod.category : 'Cement';
                                                             setEditingProductId(prod.id);
                                                             setNewProduct({
                                                                 title: prod.title,
                                                                 brand: prod.brand,
-                                                                category: safeCat,
+                                                                category: CATEGORIES.includes(prod.category) ? prod.category : '',
                                                                 priceCurrent: prod.priceCurrent,
                                                                 priceOld: prod.priceOld || '',
                                                                 unit: prod.unit,
@@ -563,6 +547,7 @@ export default function SellerDashboard() {
                                                     >
                                                         Edit
                                                     </button>
+                                                    <button onClick={() => handleDeleteProduct(prod)} style={{ marginLeft: '0.5rem', padding: '0.5rem 1rem', background: 'white', color: '#dc2626', border: '1px solid #fecaca', borderRadius: '0.5rem', fontWeight: 700, cursor: 'pointer' }}>Remove</button>
                                                 </td>
                                             </tr>
                                         ))}
@@ -576,10 +561,10 @@ export default function SellerDashboard() {
 
             {/* Add Product Modal */}
             {showModal && (
-                <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.4)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100 }}>
-                    <div style={{ background: 'white', width: '100%', maxWidth: '600px', borderRadius: '24px', overflow: 'hidden', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1)' }}>
+                <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.4)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1100 }}>
+                    <div style={{ background: 'white', width: '100%', maxWidth: '600px', maxHeight: '100dvh', overflowY: 'auto', borderRadius: '24px', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1)' }}>
                         <div style={{ padding: '1.5rem 2rem', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#f8fafc' }}>
-                            <h2 style={{ fontSize: '1.25rem', fontWeight: 800 }}>{editingProductId ? 'Edit Material' : 'List New Material'}</h2>
+                            <h2 style={{ fontSize: '1.25rem', fontWeight: 800 }}>{editingProductId ? 'Edit Product' : 'Add Product'}</h2>
                             <button onClick={() => { setShowModal(false); setEditingProductId(null); }} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '0.5rem', borderRadius: '50%' }}><X style={{ color: '#64748b' }} /></button>
                         </div>
                         <form onSubmit={handleAddProduct} style={{ padding: '2rem' }}>
@@ -594,13 +579,9 @@ export default function SellerDashboard() {
                                 </div>
                                 <div>
                                     <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 800, marginBottom: '0.5rem', color: '#0f172a' }}>Category</label>
-                                    <select value={newProduct.category} onChange={e => setNewProduct({...newProduct, category: e.target.value})} style={{ width: '100%', padding: '0.75rem 1rem', borderRadius: '0.5rem', border: '1px solid #cbd5e1', outline: 'none', fontSize: '1rem', fontWeight: 600, background: 'white' }}>
-                                        <option>Cement</option>
-                                        <option>Steel & TMT</option>
-                                        <option>Bricks & Blocks</option>
-                                        <option>Plumbing</option>
-                                        <option>Electricals</option>
-                                        <option>Paint & Finishes</option>
+                                    <select required value={newProduct.category} onChange={e => setNewProduct({...newProduct, category: e.target.value})} style={{ width: '100%', padding: '0.75rem 1rem', borderRadius: '0.5rem', border: '1px solid #cbd5e1', outline: 'none', fontSize: '1rem', fontWeight: 600, background: 'white' }}>
+                                        <option value="" disabled>Choose</option>
+                                        {CATEGORIES.map(c => <option key={c}>{c}</option>)}
                                     </select>
                                 </div>
                                 <div>
@@ -612,25 +593,25 @@ export default function SellerDashboard() {
                                     <input required value={newProduct.unit} onChange={e => setNewProduct({...newProduct, unit: e.target.value})} type="text" style={{ width: '100%', padding: '0.75rem 1rem', borderRadius: '0.5rem', border: '1px solid #cbd5e1', outline: 'none', fontSize: '1rem', fontWeight: 600 }} placeholder="e.g. per bag (50kg)" />
                                 </div>
                                 <div className="seller-form-col-2">
-                                    <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 800, marginBottom: '0.5rem', color: '#0f172a' }}>Shipping Origin (City)</label>
-                                    <input required value={newProduct.originCity} onChange={e => setNewProduct({...newProduct, originCity: e.target.value})} type="text" style={{ width: '100%', padding: '0.75rem 1rem', borderRadius: '0.5rem', border: '1px solid #cbd5e1', outline: 'none', fontSize: '1rem', fontWeight: 600 }} placeholder="e.g. Hubli, Delhi, or National" />
+                                    <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 800, marginBottom: '0.5rem', color: '#0f172a' }}>Your city</label>
+                                    <input required value={newProduct.originCity} onChange={e => setNewProduct({...newProduct, originCity: e.target.value})} type="text" style={{ width: '100%', padding: '0.75rem 1rem', borderRadius: '0.5rem', border: '1px solid #cbd5e1', outline: 'none', fontSize: '1rem', fontWeight: 600 }} placeholder="e.g. Hubballi or Dharwad" />
                                 </div>
                                 <div className="seller-form-col-2">
-                                    <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 800, marginBottom: '0.5rem', color: '#0f172a' }}>Delivery Speed Option</label>
+                                    <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 800, marginBottom: '0.5rem', color: '#0f172a' }}>How fast can you deliver?</label>
                                     <select value={newProduct.deliverySpeed} onChange={e => setNewProduct({...newProduct, deliverySpeed: e.target.value})} style={{ width: '100%', padding: '0.75rem 1rem', borderRadius: '0.5rem', border: '1px solid #cbd5e1', outline: 'none', fontSize: '1rem', fontWeight: 600, background: 'white' }}>
-                                        <option value="Express (24h)">Express (24h)</option>
-                                        <option value="Standard (3-5 Days)">Standard (3-5 Days)</option>
+                                        <option value="Express (24h)">Within 24 hours</option>
+                                        <option value="Standard (3-5 Days)">3 to 5 days</option>
                                     </select>
                                 </div>
                                 <div className="seller-form-col-2">
-                                    <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 800, marginBottom: '0.5rem', color: '#0f172a' }}>Product Default Image {editingProductId && <span style={{color: '#94a3b8', fontWeight: 500}}>(Leave empty to keep existing image)</span>}</label>
+                                    <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 800, marginBottom: '0.5rem', color: '#0f172a' }}>Product photo {editingProductId && <span style={{color: '#94a3b8', fontWeight: 500}}>(Leave empty to keep existing image)</span>}</label>
                                     <input required={!editingProductId} type="file" accept="image/*" onChange={handleFileUpload} style={{ width: '100%', padding: '0.75rem', borderRadius: '0.5rem', border: '1px dashed #cbd5e1', background: '#f8fafc', outline: 'none' }} />
                                 </div>
                             </div>
                             <div style={{ display: 'flex', gap: '1rem', marginTop: '2rem' }}>
                                 <button type="button" onClick={() => { setShowModal(false); setEditingProductId(null); }} style={{ flex: 1, padding: '1rem', borderRadius: '0.75rem', border: '1px solid #cbd5e1', background: 'white', fontWeight: 700, cursor: 'pointer' }}>Cancel</button>
                                 <button type="submit" disabled={uploading} style={{ flex: 2, padding: '1rem', borderRadius: '0.75rem', border: 'none', background: '#f97316', color: 'white', fontWeight: 800, cursor: uploading ? 'not-allowed' : 'pointer', opacity: uploading ? 0.7 : 1 }}>
-                                    {uploading ? 'Processing...' : (editingProductId ? 'Save Changes' : 'Publish Material')}
+                                    {uploading ? 'Processing...' : (editingProductId ? 'Save Changes' : 'Add Product')}
                                 </button>
                             </div>
                         </form>

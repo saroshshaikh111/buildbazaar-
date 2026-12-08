@@ -15,58 +15,25 @@ import {
 
 // Mock Data Fallbacks
 const mockCategories = [
-    { id: 'c1', title: 'Cement', count: '120+ Products', icon: Package },
-    { id: 'c2', title: 'Steel & TMT', count: '85+ Products', icon: Server },
-    { id: 'c3', title: 'Bricks & Blocks', count: '45+ Products', icon: LayoutGrid },
-    { id: 'c4', title: 'Sand & Aggregates', count: '30+ Products', icon: Mountain },
-    { id: 'c5', title: 'Paint & Finishes', count: '200+ Products', icon: PaintBucket },
-    { id: 'c6', title: 'Plumbing', count: '150+ Products', icon: Droplet },
-    { id: 'c7', title: 'Electricals', count: '300+ Products', icon: Zap },
-    { id: 'c8', title: 'Wood & Plywood', count: '60+ Products', icon: TreePine }
-];
-
-const mockProducts = [
-    {
-        id: 'p1', title: 'UltraTech Cement OPC 53', brand: 'UltraTech', verified: true,
-        tag: 'Best Seller', rating: 4.6, reviews: 2340, priceCurrent: 380, priceOld: 420,
-        discount: '10% OFF', unit: 'per bag (50kg)', images: ['/products/cement.png']
-    },
-    {
-        id: 'p2', title: 'Tata Tiscon TMT Bar Fe500D', brand: 'Tata Steel', verified: true,
-        tag: 'Top Rated', rating: 4.8, reviews: 1890, priceCurrent: 62500, priceOld: 68000,
-        discount: '8% OFF', unit: 'per tonne', images: ['/products/tmt_bars.png']
-    },
-    {
-        id: 'p3', title: 'First Class Red Bricks', brand: 'Local Supplier', verified: true,
-        tag: 'Bulk Deal', rating: 4.3, reviews: 870, priceCurrent: 8, priceOld: 10,
-        discount: '20% OFF', unit: 'per piece', images: ['/products/red_bricks.png']
-    },
-    {
-        id: 'p4', title: 'Finolex CPVC Pipes 1"', brand: 'Finolex', verified: true,
-        tag: '', rating: 4.5, reviews: 560, priceCurrent: 245, priceOld: 280,
-        discount: '12% OFF', unit: 'per 3m length', images: ['/products/cpvc_pipes.png']
-    },
-    {
-        id: 'p5', title: 'Havells LifeLine Wire 1.5mm', brand: 'Havells', verified: true,
-        tag: 'Popular', rating: 4.7, reviews: 1230, priceCurrent: 1450, priceOld: 1650,
-        discount: '12% OFF', unit: 'per 90m coil', images: ['/products/electrical_wire.png']
-    },
-    {
-        id: 'p6', title: 'Asian Paints Ace Exterior', brand: 'Asian Paints', verified: true,
-        tag: '', rating: 4.4, reviews: 980, priceCurrent: 2150, priceOld: 2500,
-        discount: '14% OFF', unit: 'per 20 L', images: ['/products/paint_bucket.png']
-    }
+    { id: 'c1', title: 'Cement', icon: Package },
+    { id: 'c2', title: 'Steel & TMT', icon: Server },
+    { id: 'c3', title: 'Bricks & Blocks', icon: LayoutGrid },
+    { id: 'c4', title: 'Sand & Aggregates', icon: Mountain },
+    { id: 'c5', title: 'Paint & Finishes', icon: PaintBucket },
+    { id: 'c6', title: 'Plumbing', icon: Droplet },
+    { id: 'c7', title: 'Electricals', icon: Zap },
+    { id: 'c8', title: 'Wood & Plywood', icon: TreePine }
 ];
 
 export default function BuildBazaar() {
     const router = useRouter();
     const [categories, setCategories] = useState(mockCategories);
-    const [products, setProducts] = useState(mockProducts);
+    const [products, setProducts] = useState([]);
     
     // UI State
     const [searchOpen, setSearchOpen] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
-    const [demoModalOpen, setDemoModalOpen] = useState(false);
+    const [productsLoaded, setProductsLoaded] = useState(false);
     const [menuDrawerOpen, setMenuDrawerOpen] = useState(false);
     
     // Global Cart State
@@ -118,30 +85,20 @@ export default function BuildBazaar() {
             fetchCity(savedPin);
         }
 
-        // Fetch real data from Supabase if configured (silently falls back if tables don't exist yet)
+        // Fetch real data from Supabase if configured 
         async function loadSupabaseData() {
             try {
                 const { data: catData } = await supabase.from('categories').select('*');
                 if (catData && catData.length > 0) setCategories(catData.map(c => ({...c, icon: Package })));
                 
-                // GEOfencing logic: Show local city products + National products
-                const currentCity = localStorage.getItem('bb-city') || 'National';
-                
-                let query = supabase.from('products').select('*');
-                
-                if (currentCity !== 'National') {
-                    // Filter: This city OR National
-                    query = query.or(`origin_city.eq."${currentCity}",origin_city.eq.National`);
-                } else {
-                    // Just show National products (default)
-                    query = query.eq('origin_city', 'National');
-                }
+                // One launch area (Hubballi-Dharwad), so every dealer's products are shown, same as the app.
+                const { data: prodData } = await supabase.from('products').select('*').order('created_at', { ascending: false });
 
-                const { data: prodData } = await query.order('created_at', { ascending: false });
-
-                if (prodData && prodData.length > 0) setProducts(prodData);
+                if (prodData) setProducts(prodData);
             } catch (err) {
-                // Ignore, meaning we fall back to mock data
+                console.error('Could not load products:', err);
+            } finally {
+                setProductsLoaded(true);
             }
         }
         loadSupabaseData();
@@ -202,6 +159,7 @@ export default function BuildBazaar() {
                         placeholder="Search Cement, Steel, Bricks..." 
                         value={searchQuery}
                         onChange={e => { setSearchQuery(e.target.value); setSearchOpen(true); }}
+                        onKeyDown={(e) => { if (e.key === 'Enter' && searchQuery.trim()) router.push(`/products?search=${encodeURIComponent(searchQuery.trim())}`); }}
                         style={{ width: '100%', height: '46px', borderRadius: '14px', border: 'none', padding: '0 16px 0 44px', fontSize: '15px', fontWeight: 500, outline: 'none', color: '#1e293b', backgroundColor: 'white', boxShadow: '0 2px 10px rgba(0,0,0,0.1)' }}
                     />
                 </div>
@@ -299,7 +257,7 @@ export default function BuildBazaar() {
                             {/* Intelligent Search Autocomplete Dropdown */}
                             {searchOpen && searchQuery.length >= 2 && (
                                 <div style={{position: 'absolute', top: '56px', left: 0, right: 0, backgroundColor: 'white', borderRadius: '16px', boxShadow: '0 10px 40px rgba(0,0,0,0.2)', overflow: 'hidden', zIndex: 1000, border: '1px solid var(--slate-200)'}}>
-                                    {products.filter(p => p.title.toLowerCase().includes(searchQuery.toLowerCase()) || p.brand.toLowerCase().includes(searchQuery.toLowerCase())).slice(0, 5).map(prod => (
+                                    {products.filter(p => p.title.toLowerCase().includes(searchQuery.toLowerCase()) || (p.brand || '').toLowerCase().includes(searchQuery.toLowerCase())).slice(0, 5).map(prod => (
                                         <div 
                                             key={prod.id} 
                                             onClick={() => { setSearchQuery(prod.title); setSearchOpen(false); router.push(`/products/${prod.id}`); }}
@@ -312,7 +270,7 @@ export default function BuildBazaar() {
                                             <span style={{marginLeft: 'auto', fontSize: '12px', color: 'var(--slate-500)', fontWeight: 600}}>{prod.brand}</span>
                                         </div>
                                     ))}
-                                    {products.filter(p => p.title.toLowerCase().includes(searchQuery.toLowerCase()) || p.brand.toLowerCase().includes(searchQuery.toLowerCase())).length === 0 && (
+                                    {products.filter(p => p.title.toLowerCase().includes(searchQuery.toLowerCase()) || (p.brand || '').toLowerCase().includes(searchQuery.toLowerCase())).length === 0 && (
                                         <div style={{padding: '16px 20px', color: 'var(--slate-500)', fontSize: '14px'}}>
                                             No materials found matching "{searchQuery}"
                                         </div>
@@ -324,7 +282,7 @@ export default function BuildBazaar() {
                         {/* Accounts Hub */}
                         {user ? (
                             <div style={{display: 'flex', flexDirection: 'column', color: 'white', flexShrink: 0, marginLeft: '12px'}}>
-                                <span style={{fontSize: '12px', lineHeight: '14px', whiteSpace: 'nowrap'}}>Hello, {user.email.split('@')[0]}</span>
+                                <span style={{fontSize: '12px', lineHeight: '14px', whiteSpace: 'nowrap'}}>Hello, {(user.email || 'there').split('@')[0]}</span>
                                 <span onClick={logout} style={{fontSize: '14px', fontWeight: 700, lineHeight: '15px', cursor: 'pointer', color: '#fca5a5'}}>Sign Out</span>
                             </div>
                         ) : (
@@ -336,8 +294,8 @@ export default function BuildBazaar() {
 
                         {/* Orders */}
                         <Link href={user ? "/orders" : "/auth"} style={{display: 'flex', flexDirection: 'column', cursor: 'pointer', color: 'white', textDecoration: 'none', flexShrink: 0}}>
-                            <span style={{fontSize: '12px', lineHeight: '14px'}}>Returns</span>
-                            <span style={{fontSize: '14px', fontWeight: 700, lineHeight: '15px'}}>& Orders</span>
+                            <span style={{fontSize: '12px', lineHeight: '14px'}}>Your</span>
+                            <span style={{fontSize: '14px', fontWeight: 700, lineHeight: '15px'}}>Orders</span>
                         </Link>
 
                         {/* Cart Tool */}
@@ -357,10 +315,10 @@ export default function BuildBazaar() {
                         </div>
                         <Link href="/seller" style={{color: '#f97316', textDecoration: 'none'}}>Sell on BuildBazaar</Link>
                         <a href="#categories" style={{color: 'white', textDecoration: 'none'}}>Categories</a>
-                        <a href="#products" style={{color: 'white', textDecoration: 'none'}}>Best Sellers</a>
+                        <a href="#products" style={{color: 'white', textDecoration: 'none'}}>Materials</a>
                         <a href="#calculator" style={{color: 'white', textDecoration: 'none'}}>Material Calculator</a>
-                        <a href="/products" style={{color: 'white', textDecoration: 'none'}}>Today's Deals</a>
-                        <a href="#how-it-works" style={{color: 'white', textDecoration: 'none'}}>Customer Service</a>
+                        <a href="/products" style={{color: 'white', textDecoration: 'none'}}>All Products</a>
+                        <Link href="/help" style={{color: 'white', textDecoration: 'none'}}>Help</Link>
                     </div>
                 </header>
             </div>
@@ -373,13 +331,6 @@ export default function BuildBazaar() {
                         <p style={{ fontSize: '1rem', opacity: 0.8 }}>Building materials from Hubballi-Dharwad's dealers, in one place.</p>
                         <div className="hero-actions" style={{ marginTop: '1.5rem' }}>
                             <Link href="/products" className="btn-primary" style={{ padding: '0.8rem 1.5rem', borderRadius: '12px' }}>Browse Materials</Link>
-                            <button 
-                                className="btn-ghost" 
-                                style={{ color: 'white', border: '1px solid rgba(255,255,255,0.3)', padding: '0.8rem 1.5rem', borderRadius: '12px' }} 
-                                onClick={() => setDemoModalOpen(true)}
-                            >
-                                Watch Demo
-                            </button>
                         </div>
                     </div>
                 </section>
@@ -395,7 +346,7 @@ export default function BuildBazaar() {
                             <style>{`
                                 .horizontal-cat-scroll::-webkit-scrollbar { display: none; }
                                 .cat-circle-item { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 8px; width: 75px; text-decoration: none; }
-                                .cat-icon-box { width: 64px; height: 64px; border-radius: 50%; background-color: #f1f5f9; display: flex; alignItems: center; justifyContent: center; color: #475569; transition: all 0.2s; border: 1px solid #e2e8f0; }
+                                .cat-icon-box { width: 64px; height: 64px; border-radius: 50%; background-color: #f1f5f9; display: flex; align-items: center; justify-content: center; color: #475569; transition: all 0.2s; border: 1px solid #e2e8f0; }
                                 .cat-circle-item:hover .cat-icon-box { background-color: #fff7ed; color: var(--primary-orange); border-color: #fed7aa; transform: translateY(-2px); }
                                 .cat-label { font-size: 11px; font-weight: 700; color: #1e293b; text-align: center; }
                                 @media (min-width: 769px) {
@@ -426,7 +377,6 @@ export default function BuildBazaar() {
                                 <Link href={`/products?category=${encodeURIComponent(cat.title)}`} className="category-card" key={cat.id} style={{textDecoration: 'none', color: 'inherit'}}>
                                     <IconComp className="category-icon" />
                                     <h3 className="category-title">{cat.title}</h3>
-                                    <span className="category-count">{cat.count}</span>
                                 </Link>
                             )})}
                         </div>
@@ -440,18 +390,23 @@ export default function BuildBazaar() {
                             <Link href="/products" style={{ fontSize: '13px', color: 'var(--primary-orange)', fontWeight: 700 }}>View All</Link>
                         </div>
                         
+                        {productsLoaded && products.length === 0 && (
+                            <p style={{ padding: '2rem 1rem', textAlign: 'center', background: 'white', borderRadius: 16, border: '1px dashed #cbd5e1', color: '#475569' }}>
+                                No products to show right now. <a href="https://wa.me/918867855362" style={{ color: '#c2410c', fontWeight: 700 }}>WhatsApp us</a> what you need.
+                            </p>
+                        )}
                         <div className="app-product-grid">
                             <style>{`
                                 .app-product-grid { display: grid; gap: 12px; grid-template-columns: repeat(2, 1fr); }
                                 .mobile-product-card { background: white; border-radius: 16px; border: 1px solid #f1f5f9; overflow: hidden; display: flex; flex-direction: column; position: relative; box-shadow: 0 4px 12px rgba(0,0,0,0.03); }
-                                .mpc-image { aspect-ratio: 1; display: flex; align-items: center; justifyContent: center; padding: 12px; background: #fafafa; }
+                                .mpc-image { aspect-ratio: 1; display: flex; align-items: center; justify-content: center; padding: 12px; background: #fafafa; }
                                 .mpc-content { padding: 12px; flex: 1; display: flex; flex-direction: column; }
                                 .mpc-brand { font-size: 10px; font-weight: 800; color: var(--primary-orange); text-transform: uppercase; margin-bottom: 2px; }
                                 .mpc-title { font-size: 13px; font-weight: 700; color: #1e293b; line-height: 1.3; height: 2.6em; overflow: hidden; margin-bottom: 6px; }
                                 .mpc-price-box { margin-top: auto; }
                                 .mpc-price { font-size: 16px; font-weight: 900; color: #0f172a; }
                                 .mpc-unit { font-size: 10px; color: #94a3b8; margin-bottom: 8px; }
-                                .mpc-add-btn { width: 100%; padding: 8px; background: #0f172a; color: white; border-radius: 8px; font-size: 12px; font-weight: 800; display: flex; align-items: center; justifyContent: center; gap: 4px; }
+                                .mpc-add-btn { width: 100%; padding: 8px; background: #0f172a; color: white; border-radius: 8px; font-size: 12px; font-weight: 800; display: flex; align-items: center; justify-content: center; gap: 4px; }
                                 
                                 @media (min-width: 769px) {
                                     .app-product-grid { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)) !important; gap: 1.5rem !important; }
@@ -464,7 +419,9 @@ export default function BuildBazaar() {
                             {products.map(prod => (
                                 <Link href={`/products/${prod.id}`} key={prod.id} className="mobile-product-card">
                                     <div className="mpc-image">
-                                        <img src={prod.images?.[0] || 'https://via.placeholder.com/150'} alt={prod.title} style={{ maxWidth: '100%', maxHeight: '100px', objectFit: 'contain' }} />
+                                        {prod.images?.[0]
+                                            ? <img src={prod.images[0]} alt={prod.title} style={{ maxWidth: '100%', maxHeight: '100px', objectFit: 'contain' }} />
+                                            : <Building2 style={{ width: 48, height: 48, color: '#cbd5e1' }} />}
                                     </div>
                                     <div className="mpc-content">
                                         <div className="mpc-brand">{prod.brand}</div>
@@ -499,14 +456,14 @@ export default function BuildBazaar() {
                         <div className="badge-tag">SIMPLE PROCESS</div>
                         <div className="section-header text-center w-full">
                             <h2>How It Works</h2>
-                            <p>From browsing to building — simplified in four easy steps.</p>
+                            <p>From browsing to building — in three easy steps.</p>
                         </div>
                         <div className="steps-container">
                             <div className="step-connecting-line"></div>
                             {[
-                                { num: 1, icon: Search, title: 'Browse & Compare', desc: 'Search materials, compare prices from multiple verified suppliers in your area.', link: '/products' },
-                                { num: 2, icon: ShoppingCart, title: 'Place Your Order', desc: 'Add to cart, apply bulk discounts, and checkout with secure digital payments.', link: '#products' },
-                                { num: 3, icon: Truck, title: 'Track Delivery', desc: 'Real-time tracking from warehouse to your construction site with estimated ETAs.', link: '/auth' }
+                                { num: 1, icon: Search, title: 'Browse & Compare', desc: 'Search materials and see prices from dealers in Hubballi-Dharwad.', link: '/products' },
+                                { num: 2, icon: ShoppingCart, title: 'Place Your Order', desc: 'Add to cart and give your site address. You pay the dealer directly on delivery.', link: '#products' },
+                                { num: 3, icon: Truck, title: 'Get It Delivered', desc: 'The dealer brings it to your site. See the order status on your Orders page.', link: '/orders' }
                             ].map(step => {
                                 const StepIcon = step.icon;
                                 return (
@@ -582,7 +539,7 @@ export default function BuildBazaar() {
                         <p style={{color: 'var(--slate-300)', fontSize: '1.125rem', maxWidth: 600, margin: '0 auto 2rem auto'}}>See local dealer rates and order straight to your site. No extra charges for buyers.</p>
                         <div style={{display: 'flex', gap: '1rem', justifyContent: 'center'}}>
                             <Link href="/auth" className="btn-primary btn-large" style={{textDecoration: 'none'}}>Create Free Account</Link>
-                            <Link href="mailto:sales@buildbazaar.com" className="btn-outline btn-large" style={{textDecoration: 'none', color: 'white', borderColor: 'rgba(255,255,255,0.2)'}}>Talk to Sales</Link>
+                            <a href="https://wa.me/918867855362" className="btn-outline btn-large" style={{textDecoration: 'none', color: 'white', borderColor: 'rgba(255,255,255,0.2)'}}>WhatsApp Us</a>
                         </div>
                     </div>
                 </section>
@@ -595,33 +552,29 @@ export default function BuildBazaar() {
                             <div className="footer-brand">
                                 <Building2 style={{marginRight: 8}} /> BuildBazaar
                             </div>
-                            <p className="footer-desc">India's most trusted digital marketplace for construction materials. We connect builders with verified suppliers for seamless procurement.</p>
+                            <p className="footer-desc">Order building materials from local dealers in Hubballi-Dharwad. Pay the dealer directly on delivery.</p>
                             <div className="social-links">
-                                <a href="#" className="social-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"></path></svg></a>
-                                <a href="#" className="social-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 4s-.7 2.1-2 3.4c1.6 10-9.4 17.3-18 11.6 2.2.1 4.4-.6 6-2C3 15.5.5 9.6 3 5c2.2 2.6 5.6 4.1 9 4-.9-4.2 4-6.6 7-3.8 1.1 0 3-1.2 3-1.2z"></path></svg></a>
-                                <a href="#" className="social-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="20" height="20" x="2" y="2" rx="5" ry="5"></rect><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path><line x1="17.5" x2="17.51" y1="6.5" y2="6.5"></line></svg></a>
-                                <a href="#" className="social-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z"></path><rect width="4" height="12" x="2" y="9"></rect><circle cx="4" cy="4" r="2"></circle></svg></a>
+                                <a href="https://www.instagram.com/gobuildbazaar/" aria-label="BuildBazaar on Instagram" className="social-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="20" height="20" x="2" y="2" rx="5" ry="5"></rect><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path><line x1="17.5" x2="17.51" y1="6.5" y2="6.5"></line></svg></a>
                             </div>
                         </div>
                         <div className="footer-col">
                             <h4 className="footer-heading">Products</h4>
                             <div className="footer-links">
-                                <a href="#">Cement</a><a href="#">Steel</a><a href="#">Bricks & Blocks</a><a href="#">Sand & Aggregate</a>
+                                {['Cement', 'Steel & TMT', 'Bricks & Blocks', 'Sand & Aggregates'].map(c => <Link key={c} href={`/products?category=${encodeURIComponent(c)}`}>{c}</Link>)}
                             </div>
                         </div>
                         <div className="footer-col">
                             <h4 className="footer-heading">Company</h4>
                             <div className="footer-links">
                                 <Link href="/seller" style={{fontWeight: 600, color: 'var(--primary-orange)'}}>Sell on BuildBazaar</Link>
-                                <a href="#">About Us</a>
-                                <a href="#">Careers</a>
-                                <a href="#">Contact</a>
+                                <Link href="/help#about">About Us</Link>
+                                <Link href="/help#contact">Contact</Link>
                             </div>
                         </div>
                         <div className="footer-col">
                             <h4 className="footer-heading">Support</h4>
                             <div className="footer-links">
-                                <a href="#">Help Center</a><a href="#">Shipping Policy</a><a href="#">Return Policy</a><a href="#">Track Order</a>
+                                <Link href="/help">Help</Link><Link href="/help#delivery">Delivery</Link><Link href="/help#returns">Returns</Link><Link href="/orders">Your Orders</Link>
                             </div>
                         </div>
                     </div>
@@ -634,60 +587,20 @@ export default function BuildBazaar() {
                 </div>
             </footer>
 
-            <div className={`cart-overlay ${cartDrawerOpen ? 'active' : ''}`} onClick={() => setCartDrawerOpen(false)}></div>
-            <div className={`cart-drawer ${cartDrawerOpen ? 'active' : ''}`}>
-                <div className="cart-header">
-                    <h3>Your Cart</h3>
-                    <button className="icon-btn" onClick={() => setCartDrawerOpen(false)}><X /></button>
-                </div>
-                <div className="cart-body">
-                    {cart.length === 0 ? (
-                        <div className="empty-cart">
-                            <ShoppingCart className="empty-icon" />
-                            <p>Your cart is empty.</p>
-                            <button className="btn-primary" onClick={() => setCartDrawerOpen(false)}>Browse Products</button>
-                        </div>
-                    ) : (
-                        cart.map(item => (
-                            <div className="cart-item" key={item.id}>
-                                <div className="cart-item-info">
-                                    <div className="cart-item-title">{item.title}</div>
-                                    <div className="cart-item-price">₹{item.priceCurrent.toLocaleString('en-IN')} x {item.quantity} = ₹{(item.priceCurrent * item.quantity).toLocaleString('en-IN')}</div>
-                                    <div className="cart-item-controls">
-                                        <button className="qty-btn" onClick={() => updateQuantity(item.id, -1)}>-</button>
-                                        <span>{item.quantity}</span>
-                                        <button className="qty-btn" onClick={() => updateQuantity(item.id, 1)}>+</button>
-                                        <button className="remove-btn" onClick={() => removeItem(item.id)}>
-                                            <Trash2 style={{width:16, height:16}} />
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
-                        ))
-                    )}
-                </div>
-                <div className="cart-footer">
-                    <div className="cart-summary flex-between">
-                        <span>Total Amount:</span>
-                        <span className="total-price">₹{totalPrice.toLocaleString('en-IN')}</span>
-                    </div>
-                    <Link href="/checkout" style={{textDecoration: 'none', display: 'block', textAlign: 'center'}} className="btn-primary w-full" onClick={() => setCartDrawerOpen(false)}>Proceed to Checkout</Link>
-                </div>
-            </div>
             {/* Amazon Style Menu Drawer */}
             <div className={`cart-overlay ${menuDrawerOpen ? 'active' : ''}`} onClick={() => setMenuDrawerOpen(false)} style={{zIndex: 1000}}></div>
             <div style={{
                 position: 'fixed', top: 0, left: 0, bottom: 0, width: '365px', maxWidth: '80%', 
                 backgroundColor: 'white', zIndex: 1001, transform: menuDrawerOpen ? 'translateX(0)' : 'translateX(-100%)', 
                 transition: 'transform 0.3s cubic-bezier(0.4, 0, 0.2, 1)', display: 'flex', flexDirection: 'column',
-                boxShadow: '4px 0 15px rgba(0,0,0,0.2)'
+                boxShadow: menuDrawerOpen ? '4px 0 15px rgba(0,0,0,0.2)' : 'none'
             }}>
                 {/* Drawer Header */}
                 <div style={{backgroundColor: 'var(--slate-900)', color: 'white', padding: '20px 20px', display: 'flex', alignItems: 'center', gap: '12px', fontSize: '20px', fontWeight: 800}}>
                     <div style={{width: 32, height: 32, borderRadius: '50%', backgroundColor: 'rgba(255,255,255,0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0}}>
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
                     </div>
-                    {user ? `Hello, ${user.email.split('@')[0]}` : 'Hello, sign in'}
+                    {user ? `Hello, ${(user.email || 'there').split('@')[0]}` : 'Hello, sign in'}
                     <button style={{background: 'none', border: 'none', color: 'white', marginLeft: 'auto', outline: 'none', cursor: 'pointer'}} onClick={() => setMenuDrawerOpen(false)}><X /></button>
                 </div>
                 
@@ -726,17 +639,6 @@ export default function BuildBazaar() {
                 </div>
             </div>
 
-            {/* Demo Video Modal */}
-            {demoModalOpen && (
-                <div className="cart-overlay active" style={{zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center'}} onClick={() => setDemoModalOpen(false)}>
-                    <div className="demo-modal" style={{background: '#fff', padding: '1rem', borderRadius: '1rem', width: '90%', maxWidth: '800px', position: 'relative'}} onClick={(e) => e.stopPropagation()}>
-                        <button className="icon-btn" style={{position: 'absolute', top: -40, right: 0, color: 'white'}} onClick={() => setDemoModalOpen(false)}><X /></button>
-                        <div style={{position: 'relative', paddingTop: '56.25%', background: '#000', borderRadius: '0.5rem', overflow: 'hidden'}}>
-                            <iframe src="https://www.youtube.com/embed/n4PofcQ496k?autoplay=1&mute=1" style={{position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', border: 0}} allow="autoplay; encrypted-media" allowFullScreen></iframe>
-                        </div>
-                    </div>
-                </div>
-            )}
         </>
     );
 }

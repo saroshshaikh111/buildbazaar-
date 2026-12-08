@@ -20,10 +20,12 @@ import Link from 'next/link';
 import ProductGallery from '@/app/components/ProductGallery';
 import MaterialCalculator from '@/app/components/MaterialCalculator';
 
+const CALCULATOR_CATEGORIES = ['Cement', 'Bricks & Blocks', 'Paint & Finishes'];
+
 export default function ProductDetailPage() {
     const params = useParams();
     const router = useRouter();
-    const { addToCart } = useCart();
+    const { addToCart, setCartDrawerOpen } = useCart();
     
     const [product, setProduct] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -42,16 +44,8 @@ export default function ProductDetailPage() {
                 if (error) throw error;
 
                 // Price always comes from the database (the server charges this same price).
-                // Only the picture may be swapped for a stock image.
-                let updatedProduct = { ...data };
-                if (updatedProduct.title && updatedProduct.title.toLowerCase().includes('cement')) {
-                    updatedProduct.images = ['/cement_bag.png'];
-                } else if (updatedProduct.title && updatedProduct.title.toLowerCase().includes('tmt')) {
-                    updatedProduct.images = ['/tmt_bars.png'];
-                } else if (updatedProduct.images && updatedProduct.images.some(img => img.includes('unsplash.com'))) {
-                    // Fail-safe to remove broken or arbitrary unsplash photos entirely
-                    updatedProduct.images = ['/cement_bag.png'];
-                }
+                // A dealer's own photo is always shown. Old demo stock photos (unsplash) are dropped.
+                const updatedProduct = { ...data, images: (data.images || []).filter(img => img && !img.includes('unsplash.com')) };
 
                 setProduct(updatedProduct);
             } catch (error) {
@@ -68,8 +62,14 @@ export default function ProductDetailPage() {
 
     const handleAddToCart = () => {
         if (product) {
-            addToCart(product, quantity);
+            addToCart(product, Number(quantity) || 1);
         }
+    };
+
+    const handleBuyNow = () => {
+        addToCart(product, Number(quantity) || 1);
+        setCartDrawerOpen(false);
+        router.push('/checkout');
     };
 
     if (loading) {
@@ -84,8 +84,8 @@ export default function ProductDetailPage() {
     if (!product) {
         return (
             <div style={{minHeight: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '2rem'}}>
-                <h1 style={{fontSize: '1.5rem', fontWeight: 900, marginBottom: '1rem'}}>Product Metadata Mismatch</h1>
-                <Link href="/products" style={{color: '#f97316', fontWeight: 700, textDecoration: 'none'}}>← Back to Materials Hub</Link>
+                <h1 style={{fontSize: '1.5rem', fontWeight: 900, marginBottom: '1rem'}}>This product is not available</h1>
+                <Link href="/products" style={{color: '#f97316', fontWeight: 700, textDecoration: 'none'}}>← See all products</Link>
             </div>
         );
     }
@@ -135,10 +135,10 @@ export default function ProductDetailPage() {
                             <div className="mobile-hide-on-small" style={{marginTop: '2.5rem', padding: '2rem', backgroundColor: '#f8fafc', borderRadius: '1.5rem', border: '1px solid #f1f5f9'}}>
                                 <h3 style={{fontSize: '0.7rem', fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.15em', color: '#94a3b8', marginBottom: '1.25rem', display: 'flex', alignItems: 'center', gap: '8px'}}>
                                     <FileText style={{width: 14, height: 14, color: '#f97316'}} />
-                                    Material intelligence
+                                    About this product
                                 </h3>
                                 <p style={{fontSize: '0.925rem', color: '#475569', lineHeight: 1.7, fontWeight: 500}}>
-                                    {product.description}
+                                    {product.description || 'Ask the dealer for more details.'}
                                 </p>
                             </div>
                         </div>
@@ -167,7 +167,7 @@ export default function ProductDetailPage() {
 
                         <div style={{backgroundColor: '#fff', border: '1px solid #e2e8f0', borderRadius: '1.25rem', overflow: 'hidden', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.05)'}}>
                             <div style={{backgroundColor: '#f8fafc', padding: '1.25rem', borderBottom: '1px solid #e2e8f0', fontSize: '0.65rem', fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.125em', color: '#64748b'}}>
-                                Technical Datasheet
+                                Details
                             </div>
                             {Object.entries(product.product_specs || {}).map(([key, value], idx) => (
                                 <div key={idx} style={{display: 'flex', justifyContent: 'space-between', padding: '1.25rem', borderBottom: idx === Object.entries(product.product_specs).length - 1 ? 'none' : '1px solid #f1f5f9'}}>
@@ -212,9 +212,9 @@ export default function ProductDetailPage() {
                                     <ShoppingCart style={{width: 20, height: 20}} /> ADD TO CART
                                 </button>
                                 
-                                <Link href="/checkout" style={{height: '60px', backgroundColor: '#0f172a', color: '#fff', borderRadius: '1.25rem', textDecoration: 'none', fontWeight: 900, fontSize: '1rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '12px'}}>
-                                    PROCURE BULK <ArrowRight style={{width: 18, height: 18}} />
-                                </Link>
+                                <button type="button" onClick={handleBuyNow} style={{border: 'none', cursor: 'pointer', width: '100%', height: '60px', backgroundColor: '#0f172a', color: '#fff', borderRadius: '1.25rem', textDecoration: 'none', fontWeight: 900, fontSize: '1rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '12px'}}>
+                                    BUY NOW <ArrowRight style={{width: 18, height: 18}} />
+                                </button>
                             </div>
 
                             <div style={{marginTop: '2.5rem', paddingTop: '2.5rem', borderTop: '1px solid #f1f5f9', display: 'flex', flexDirection: 'column', gap: '1.25rem'}}>
@@ -232,15 +232,17 @@ export default function ProductDetailPage() {
                 </div>
 
                 {/* Project Estimator Full-Width Block */}
+                {CALCULATOR_CATEGORIES.includes(product.category) && (
                 <div className="mobile-responsive-pad" style={{marginTop: '4rem', backgroundColor: '#0f172a', borderRadius: '2.5rem', color: '#fff', boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)'}}>
                      <div style={{display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '12px', marginBottom: '2.5rem'}}>
                         <Building2 style={{width: 24, height: 24, color: '#f97316'}} />
-                        <span style={{fontSize: '1rem', fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.2em'}}>Intelligent Project Estimator</span>
+                        <span style={{fontSize: '1rem', fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.2em'}}>How much do you need?</span>
                      </div>
                      <div style={{maxWidth: '800px', margin: '0 auto'}}>
-                        <MaterialCalculator category={product.category} unit={product.unit} />
+                        <MaterialCalculator category={product.category} />
                      </div>
                 </div>
+                )}
             </main>
         </div>
     );

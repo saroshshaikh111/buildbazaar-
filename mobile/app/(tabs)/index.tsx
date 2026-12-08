@@ -5,43 +5,20 @@ import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
 import { supabase } from '../../lib/supabase';
 import { Search, MapPin, Plus, Calculator, Star, AlertTriangle, ShoppingCart, User, Building2, Menu, X, Package, Server, LayoutGrid, Mountain, PaintBucket, Droplet, Zap, TreePine } from 'lucide-react-native';
+import ProductImage from '../../components/ProductImage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const { width } = Dimensions.get('window');
 
-// Mock Data Fallbacks
-const mockCategories = [
-  { id: 'c1', title: 'Cement', count: '120+ Products', bg: '#eff6ff', border: '#bfdbfe', color: '#1e40af', icon: Package },
-  { id: 'c2', title: 'Steel & TMT', count: '85+ Products', bg: '#f0fdf4', border: '#bbf7d0', color: '#166534', icon: Server },
-  { id: 'c3', title: 'Bricks & Blocks', count: '45+ Products', bg: '#fdf2f8', border: '#fbcfe8', color: '#9d174d', icon: LayoutGrid },
-  { id: 'c4', title: 'Sand & Aggregates', count: '30+ Products', bg: '#fefbeb', border: '#fef08a', color: '#854d0e', icon: Mountain },
-  { id: 'c5', title: 'Paint & Finishes', count: '200+ Products', bg: '#faf5ff', border: '#e9d5ff', color: '#6b21a8', icon: PaintBucket },
-  { id: 'c6', title: 'Plumbing', count: '150+ Products', bg: '#ecfeff', border: '#a5f3fc', color: '#075985', icon: Droplet },
-  { id: 'c7', title: 'Electricals', count: '300+ Products', bg: '#fff7ed', border: '#ffedd5', color: '#c2410c', icon: Zap },
-  { id: 'c8', title: 'Wood & Plywood', count: '60+ Products', bg: '#f0fdfa', border: '#99f6e4', color: '#0f766e', icon: TreePine }
-];
-
-const mockProducts = [
-  {
-    id: 'p1', title: 'UltraTech Cement OPC 53', brand: 'UltraTech', verified: true,
-    tag: 'Best Seller', rating: 4.8, reviews: 2340, priceCurrent: 450, priceOld: 480,
-    unit: 'per bag (50kg)', images: ['/products/cement.png'], category: 'Cement'
-  },
-  {
-    id: 'p2', title: 'Tata Tiscon TMT Bars 12mm', brand: 'Tata Steel', verified: true,
-    tag: 'Top Rated', rating: 4.9, reviews: 1120, priceCurrent: 65500, priceOld: 68000,
-    unit: 'per tonne', images: ['/products/tmt_bars.png'], category: 'Steel & TMT'
-  },
-  {
-    id: 'p3', title: 'First Class Red Bricks', brand: 'Local Supplier', verified: true,
-    tag: 'Bulk Deal', rating: 4.3, reviews: 870, priceCurrent: 8, priceOld: 10,
-    unit: 'per piece', images: ['/products/red_bricks.png'], category: 'Bricks & Blocks'
-  },
-  {
-    id: 'p4', title: 'Finolex CPVC Pipes 1"', brand: 'Finolex', verified: true,
-    tag: '', rating: 4.5, reviews: 560, priceCurrent: 245, priceOld: 280,
-    unit: 'per 3m length', images: ['/products/cpvc_pipes.png'], category: 'Plumbing'
-  }
+const categories = [
+  { id: 'c1', title: 'Cement', bg: '#eff6ff', border: '#bfdbfe', color: '#1e40af', icon: Package },
+  { id: 'c2', title: 'Steel & TMT', bg: '#f0fdf4', border: '#bbf7d0', color: '#166534', icon: Server },
+  { id: 'c3', title: 'Bricks & Blocks', bg: '#fdf2f8', border: '#fbcfe8', color: '#9d174d', icon: LayoutGrid },
+  { id: 'c4', title: 'Sand & Aggregates', bg: '#fefbeb', border: '#fef08a', color: '#854d0e', icon: Mountain },
+  { id: 'c5', title: 'Paint & Finishes', bg: '#faf5ff', border: '#e9d5ff', color: '#6b21a8', icon: PaintBucket },
+  { id: 'c6', title: 'Plumbing', bg: '#ecfeff', border: '#a5f3fc', color: '#075985', icon: Droplet },
+  { id: 'c7', title: 'Electricals', bg: '#fff7ed', border: '#ffedd5', color: '#c2410c', icon: Zap },
+  { id: 'c8', title: 'Wood & Plywood', bg: '#f0fdfa', border: '#99f6e4', color: '#0f766e', icon: TreePine }
 ];
 
 export default function TabOneScreen() {
@@ -51,8 +28,8 @@ export default function TabOneScreen() {
   const insets = useSafeAreaInsets();
   const scrollViewRef = useRef<ScrollView>(null);
 
-  const [products, setProducts] = useState(mockProducts);
-  const [loading, setLoading] = useState(false);
+  const [products, setProducts] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [menuDrawerOpen, setMenuDrawerOpen] = useState(false);
 
@@ -83,16 +60,15 @@ export default function TabOneScreen() {
   const [estimates, setEstimates] = useState<any>(null);
 
   // Delivery Location State
-  const [pincode, setPincode] = useState('110001');
-  const [city, setCity] = useState('Delhi');
+  const [pincode, setPincode] = useState('580020');
+  const [city, setCity] = useState('Hubballi');
+
+  const openProducts = (to: { category?: string; search?: string }) => {
+    router.navigate({ pathname: '/products', params: { category: to.category || '', search: to.search || '', t: String(Date.now()) } });
+  };
 
   const handleSearchSubmit = () => {
-    if (searchQuery.trim()) {
-      router.navigate({
-        pathname: '/products',
-        params: { search: searchQuery.trim() }
-      });
-    }
+    if (searchQuery.trim()) openProducts({ search: searchQuery.trim() });
   };
 
   // Modal state for pincode
@@ -143,23 +119,16 @@ export default function TabOneScreen() {
           .select('*')
           .order('created_at', { ascending: false });
 
-        if (data && data.length > 0) {
-          setProducts(data);
-        }
+        if (error) throw error;
+        setProducts(data || []);
       } catch (err) {
-        console.log("Supabase fetch failed, using mock fallbacks:", err);
+        console.log("Could not load products:", err);
       } finally {
         setLoading(false);
       }
     }
     loadProducts();
   }, []);
-
-  const getImageUri = (imagePath: any) => {
-    if (!imagePath) return 'https://via.placeholder.com/150';
-    if (imagePath.startsWith('http')) return imagePath;
-    return `https://gobuildbazaar.com${imagePath}`;
-  };
 
   const calculateMaterials = () => {
     const area = parseFloat(calcArea);
@@ -175,28 +144,6 @@ export default function TabOneScreen() {
       sand: Math.ceil(totalArea * 1.8),
       bricks: Math.ceil(totalArea * 8)
     });
-  };
-
-  const addAllEstimatesToCart = () => {
-    if (!estimates) return;
-    
-    const cementProduct = products.find(p => p.category === 'Cement') || {
-      id: 'p1', title: 'UltraTech Cement OPC 53', brand: 'UltraTech', priceCurrent: 450, unit: 'per bag (50kg)'
-    };
-    const steelProduct = products.find(p => p.category === 'Steel & TMT') || {
-      id: 'p2', title: 'Tata Tiscon TMT Bars 12mm', brand: 'Tata Steel', priceCurrent: 65500, unit: 'per tonne'
-    };
-    const bricksProduct = products.find(p => p.category === 'Bricks & Blocks') || {
-      id: 'p3', title: 'First Class Red Bricks', brand: 'Local Supplier', priceCurrent: 8, unit: 'per piece'
-    };
-
-    addToCart(cementProduct, estimates.cement);
-    addToCart(steelProduct, Math.ceil(estimates.steel / 1000) || 1); // convert kg to tonne estimate
-    addToCart(bricksProduct, estimates.bricks);
-
-    alert('Material estimates successfully added to your cart!');
-    setEstimates(null);
-    setCalcArea('');
   };
 
   return (
@@ -225,7 +172,7 @@ export default function TabOneScreen() {
               >
                 <User color="#ffffff" size={20} style={{ marginRight: 10 }} />
                 <Text style={styles.drawerUserText}>
-                  {user ? `Hello, ${user.email.split('@')[0]}` : 'Hello, Sign In'}
+                  {user ? `Hello, ${(user.email || 'there').split('@')[0]}` : 'Hello, Sign In'}
                 </Text>
               </TouchableOpacity>
               <TouchableOpacity onPress={closeDrawer} style={styles.drawerCloseBtn}>
@@ -235,27 +182,20 @@ export default function TabOneScreen() {
 
             {/* Drawer Links Scroll */}
             <ScrollView style={styles.drawerScroll} contentContainerStyle={styles.drawerScrollContent}>
-              <Text style={styles.drawerSectionHeader}>Trending</Text>
-              <TouchableOpacity style={styles.drawerItem} onPress={() => { closeDrawer(); router.push('/products'); }}>
-                <Text style={styles.drawerItemText}>Bestsellers</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.drawerItem} onPress={() => { closeDrawer(); router.push('/products'); }}>
-                <Text style={styles.drawerItemText}>New Releases</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.drawerItem} onPress={() => { closeDrawer(); router.push('/products'); }}>
-                <Text style={styles.drawerItemText}>Movers and Shakers</Text>
+              <TouchableOpacity style={styles.drawerItem} onPress={() => { closeDrawer(); openProducts({}); }}>
+                <Text style={styles.drawerItemText}>All Products</Text>
               </TouchableOpacity>
 
               <View style={styles.drawerSeparator} />
 
               <Text style={styles.drawerSectionHeader}>Shop by Category</Text>
-              {mockCategories.map((cat) => (
+              {categories.map((cat) => (
                 <TouchableOpacity 
                   key={cat.id} 
                   style={styles.drawerItem} 
                   onPress={() => { 
                     closeDrawer(); 
-                    router.push(`/products?category=${encodeURIComponent(cat.title)}`); 
+                    openProducts({ category: cat.title }); 
                   }}
                 >
                   <Text style={styles.drawerItemText}>{cat.title}</Text>
@@ -300,7 +240,7 @@ export default function TabOneScreen() {
           <View style={styles.modalView}>
             <Text style={styles.modalTitle}>Enter Delivery Pincode</Text>
             <Text style={styles.modalDesc}>
-              Enter your 6-digit postal code to check supplier availability in your area.
+              Enter the 6-digit pincode of your site.
             </Text>
             
             <TextInput
@@ -309,7 +249,7 @@ export default function TabOneScreen() {
               maxLength={6}
               value={tempPin}
               onChangeText={setTempPin}
-              placeholder="e.g. 110001"
+              placeholder="e.g. 580020"
               placeholderTextColor="#94a3b8"
             />
             
@@ -418,13 +358,13 @@ export default function TabOneScreen() {
                 <Text style={[styles.subNavText, { color: '#ea580c' }]}>Sell on BuildBazaar</Text>
               </TouchableOpacity>
             </Link>
-            <TouchableOpacity style={styles.subNavAction} onPress={() => router.navigate('/products?category=Cement')}>
+            <TouchableOpacity style={styles.subNavAction} onPress={() => openProducts({ category: 'Cement' })}>
               <Text style={styles.subNavText}>Cement</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.subNavAction} onPress={() => router.navigate('/products?category=Steel%20%26%20TMT')}>
+            <TouchableOpacity style={styles.subNavAction} onPress={() => openProducts({ category: 'Steel & TMT' })}>
               <Text style={styles.subNavText}>Steel</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.subNavAction} onPress={() => router.navigate('/products?category=Bricks%20%26%20Blocks')}>
+            <TouchableOpacity style={styles.subNavAction} onPress={() => openProducts({ category: 'Bricks & Blocks' })}>
               <Text style={styles.subNavText}>Bricks</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.subNavAction} onPress={() => {
@@ -453,20 +393,14 @@ export default function TabOneScreen() {
             <Text style={styles.orangeText}>Zero Hassle.</Text>
           </Text>
           <Text style={styles.heroSub}>
-            India's trusted digital marketplace for construction materials.
+            Building materials from Hubballi-Dharwad's dealers, in one place.
           </Text>
           <View style={styles.heroActionRow}>
             <TouchableOpacity 
               style={styles.heroPrimaryBtn}
-              onPress={() => router.navigate('/products')}
+              onPress={() => openProducts({})}
             >
               <Text style={styles.heroPrimaryBtnText}>Browse Materials</Text>
-            </TouchableOpacity>
-            <TouchableOpacity 
-              style={styles.heroSecondaryBtn}
-              onPress={() => alert('Watch Demo Video feature coming soon!')}
-            >
-              <Text style={styles.heroSecondaryBtnText}>Watch Demo</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -476,19 +410,18 @@ export default function TabOneScreen() {
           <Text style={styles.sectionTitle}>Material Categories</Text>
         </View>
         <View style={styles.categoriesGrid}>
-          {mockCategories.map((cat) => {
+          {categories.map((cat) => {
             const IconComp = cat.icon;
             return (
               <TouchableOpacity 
                 key={cat.id} 
                 style={[styles.categoryCard, { backgroundColor: cat.bg, borderColor: cat.border }]}
-                onPress={() => router.navigate(`/products?category=${encodeURIComponent(cat.title)}`)}
+                onPress={() => openProducts({ category: cat.title })}
               >
                 <View style={[styles.categoryIconBox, { backgroundColor: '#ffffff', borderColor: cat.border }]}>
                   <IconComp color={cat.color} size={24} />
                 </View>
                 <Text style={[styles.categoryCardTitle, { color: cat.color }]}>{cat.title}</Text>
-                <Text style={styles.categoryCardCount}>{cat.count}</Text>
               </TouchableOpacity>
             );
           })}
@@ -497,7 +430,7 @@ export default function TabOneScreen() {
         {/* Featured Products */}
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>Featured Materials</Text>
-          <TouchableOpacity onPress={() => router.navigate('/products')}>
+          <TouchableOpacity onPress={() => openProducts({})}>
             <Text style={styles.seeAllText}>See All</Text>
           </TouchableOpacity>
         </View>
@@ -506,23 +439,20 @@ export default function TabOneScreen() {
           <ActivityIndicator color="#ea580c" size="large" style={{ marginVertical: 20 }} />
         ) : (
           <View style={styles.productsGrid}>
+            {products.length === 0 && <Text style={{ color: '#64748b', padding: 16 }}>No products to show right now. Please check your internet and open the app again.</Text>}
             {products.slice(0, 4).map((prod) => (
               <TouchableOpacity 
                 key={prod.id} 
                 style={styles.productCard}
                 onPress={() => router.navigate(`/products/${prod.id}`)}
               >
-                <Image 
-                  source={{ uri: getImageUri(prod.images?.[0]) }} 
-                  style={styles.productImage} 
-                  resizeMode="contain"
-                />
+                <ProductImage path={prod.images?.[0]} style={styles.productImage} />
                 <Text style={styles.productBrand}>{prod.brand}</Text>
                 <Text style={styles.productTitle} numberOfLines={2}>{prod.title}</Text>
                 
                 <View style={styles.priceRow}>
                   <View>
-                    <Text style={styles.productPrice}>₹{prod.priceCurrent.toLocaleString('en-IN')}</Text>
+                    <Text style={styles.productPrice}>₹{Number(prod.priceCurrent || 0).toLocaleString('en-IN')}</Text>
                     <Text style={styles.productUnit}>{prod.unit}</Text>
                   </View>
                   <TouchableOpacity 
@@ -544,10 +474,10 @@ export default function TabOneScreen() {
         <View style={styles.calcCard}>
           <View style={styles.calcHeader}>
             <Calculator color="#ea580c" size={24} />
-            <Text style={styles.calcTitle}>Pro Material Calculator</Text>
+            <Text style={styles.calcTitle}>Material Calculator</Text>
           </View>
           <Text style={styles.calcDesc}>
-            Estimate exact concrete, steel, and masonry counts needed for your build.
+            A rough estimate for a house. Ask your engineer for the exact quantity.
           </Text>
 
           <View style={styles.inputRow}>
@@ -600,12 +530,12 @@ export default function TabOneScreen() {
                 </View>
               </View>
 
-              <TouchableOpacity style={styles.addAllBtn} onPress={addAllEstimatesToCart}>
-                <Text style={styles.addAllBtnText}>Add All Sourced Items to Cart</Text>
+              <TouchableOpacity style={styles.addAllBtn} onPress={() => openProducts({})}>
+                <Text style={styles.addAllBtnText}>See Dealer Rates</Text>
               </TouchableOpacity>
               
               <TouchableOpacity style={styles.resetBtn} onPress={() => setEstimates(null)}>
-                <Text style={styles.resetBtnText}>Reset Estimator</Text>
+                <Text style={styles.resetBtnText}>Start again</Text>
               </TouchableOpacity>
             </View>
           )}
